@@ -4,34 +4,104 @@
     <div class="page-header">
       <div class="page-header-copy">
         <h1 class="page-title">上传文件</h1>
-        <p class="page-subtitle">拖拽、粘贴或选择图片快速上传至云端存储</p>
+        <p class="page-subtitle">拖拽、粘贴或选择图片，自动优化体积并生成多格式外链</p>
+      </div>
+      <div v-if="files.length > 0" class="header-stats">
+        <span v-if="pendingCount > 0" class="ui-badge ui-badge--neutral">待上传 {{ pendingCount }}</span>
+        <span v-if="successCount > 0" class="ui-badge ui-badge--success">已完成 {{ successCount }}</span>
+        <span v-if="failedCount > 0" class="ui-badge ui-badge--error">失败 {{ failedCount }}</span>
       </div>
     </div>
 
-    <!-- 上传区域 -->
-    <div
-      class="upload-zone"
-      :class="{ 'upload-zone--active': isDragOver }"
-      @drop.prevent="handleDrop"
-      @dragover.prevent="isDragOver = true"
-      @dragleave="isDragOver = false"
-      @click="triggerFileInput"
-    >
-      <div class="upload-icon-badge">
-        <v-icon size="28">mdi-cloud-upload-outline</v-icon>
+    <!-- 无渠道提示 -->
+    <div v-if="channels.length === 0 && !loadingChannels" class="warning-card">
+      <div class="warning-icon">
+        <v-icon size="19">mdi-alert-circle</v-icon>
       </div>
-      <h3 class="upload-title">拖拽图片到此处，或点击选择</h3>
-      <p class="upload-subtitle">自动压缩大图以加快访问速度，支持多文件并发上传</p>
-      <button type="button" class="btn-primary upload-cta" @click.stop="triggerFileInput">
-        <v-icon size="16">mdi-plus</v-icon>
-        选择图片
+      <div class="warning-body">
+        <p class="warning-title">尚未配置可用存储渠道</p>
+        <p class="warning-text">请先在渠道配置中绑定 Cloudflare R2 或添加第三方存储，再开始上传</p>
+      </div>
+      <button type="button" class="btn-secondary btn-sm" @click="$router.push('/channels')">
+        去配置渠道
       </button>
-      <div class="upload-hints">
-        <span class="hint-pill"><kbd>Ctrl</kbd> + <kbd>V</kbd> 剪贴板粘贴</span>
-        <span class="hint-dot">·</span>
-        <span class="hint-pill">PNG / JPG / WebP / GIF / SVG / AVIF</span>
-      </div>
     </div>
+
+    <!-- 一体化上传工作台 -->
+    <section class="studio-card ui-card">
+      <!-- 顶部目标配置栏 -->
+      <div v-if="channels.length > 0 && !loadingChannels" class="studio-toolbar">
+        <div class="studio-field">
+          <label class="studio-field-label">
+            <v-icon size="14">mdi-cloud-outline</v-icon>
+            <span>目标渠道</span>
+          </label>
+          <UiSelect
+            v-model="selectedChannelKey"
+            :options="channelSelectOptions"
+            size="studio"
+            class="studio-select"
+          />
+        </div>
+
+        <div class="studio-divider" aria-hidden="true"></div>
+
+        <div class="studio-field studio-field--grow">
+          <label class="studio-field-label">
+            <v-icon size="14">mdi-folder-outline</v-icon>
+            <span>存放目录</span>
+          </label>
+          <input
+            v-model="uploadFolder"
+            type="text"
+            class="form-input studio-control"
+            placeholder="留空为根目录，例如 album/2026"
+          />
+        </div>
+      </div>
+
+      <!-- 拖拽画布 -->
+      <div class="studio-canvas-wrap">
+        <div
+          class="upload-zone"
+          :class="{ 'upload-zone--active': isDragOver }"
+          @drop.prevent="handleDrop"
+          @dragover.prevent="isDragOver = true"
+          @dragleave="isDragOver = false"
+          @click="triggerFileInput"
+        >
+          <div class="upload-medallion">
+            <div class="upload-medallion-inner">
+              <v-icon size="24">mdi-cloud-upload-outline</v-icon>
+            </div>
+          </div>
+          <h3 class="upload-title">将图片拖放到此处</h3>
+          <p class="upload-subtitle">支持批量选择与并发上传，大图将自动进行无感压缩</p>
+
+          <div class="upload-cta-row">
+            <button type="button" class="btn-primary" @click.stop="triggerFileInput">
+              <v-icon size="16">mdi-plus</v-icon>
+              <span>选择图片文件</span>
+            </button>
+            <span class="paste-chip">
+              <kbd>Ctrl</kbd>
+              <span>+</span>
+              <kbd>V</kbd>
+              <span class="paste-chip-text">直接粘贴截图</span>
+            </span>
+          </div>
+
+          <div class="upload-formats">
+            <span class="format-tag">PNG</span>
+            <span class="format-tag">JPG</span>
+            <span class="format-tag">WebP</span>
+            <span class="format-tag">GIF</span>
+            <span class="format-tag">SVG</span>
+            <span class="format-tag">AVIF</span>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <input
       ref="fileInput"
@@ -42,61 +112,14 @@
       @change="handleFileSelect"
     />
 
-    <!-- 上传设置 -->
-    <div v-if="channels.length > 0 && !loadingChannels" class="settings-card ui-card">
-      <div class="settings-row">
-        <div class="setting-item">
-          <label class="form-label">上传渠道</label>
-          <select v-model="selectedChannelKey" class="form-select">
-            <option v-for="ch in channelOptions" :key="ch.key" :value="ch.key">
-              {{ ch.label }}
-            </option>
-          </select>
-        </div>
-        <div class="setting-item">
-          <label class="form-label">上传目录</label>
-          <input
-            v-model="uploadFolder"
-            type="text"
-            class="form-input"
-            placeholder="留空上传至根目录，如 album/2026"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- 无渠道提示 -->
-    <div v-if="channels.length === 0 && !loadingChannels" class="warning-card">
-      <div class="warning-icon">
-        <v-icon size="20">mdi-alert-circle</v-icon>
-      </div>
-      <div class="warning-body">
-        <p class="warning-title">尚未配置存储渠道</p>
-        <p class="warning-text">请先配置至少一个可用的存储渠道，再开始上传图片</p>
-      </div>
-      <button type="button" class="btn-secondary btn-sm" @click="$router.push('/channels')">
-        去配置
-      </button>
-    </div>
-
-    <!-- 文件列表 -->
-    <div v-if="files.length > 0" class="files-card ui-card">
+    <!-- 上传队列 -->
+    <section v-if="files.length > 0" class="files-card ui-card">
       <div class="files-header">
         <div class="files-heading">
           <span class="files-title">上传队列</span>
-          <span class="ui-badge ui-badge--neutral">{{ files.length }}</span>
+          <span class="ui-badge ui-badge--neutral">{{ files.length }} 张</span>
         </div>
         <div class="files-actions">
-          <button
-            type="button"
-            class="btn-primary btn-sm"
-            :disabled="uploading || !selectedChannel || pendingCount === 0"
-            @click="uploadAll"
-          >
-            <v-icon v-if="uploading" size="15" class="spinning">mdi-loading</v-icon>
-            <v-icon v-else size="15">mdi-cloud-upload</v-icon>
-            上传待处理
-          </button>
           <button
             v-if="failedCount > 0"
             type="button"
@@ -104,8 +127,8 @@
             :disabled="uploading || !selectedChannel"
             @click="retryFailed"
           >
-            <v-icon size="15">mdi-refresh</v-icon>
-            重试失败
+            <v-icon size="14">mdi-refresh</v-icon>
+            <span>重试失败</span>
           </button>
           <button
             v-if="successCount > 0"
@@ -113,8 +136,8 @@
             class="btn-secondary btn-sm"
             @click="copySuccessfulLinks"
           >
-            <v-icon size="15">mdi-link-variant</v-icon>
-            复制成功链接
+            <v-icon size="14">mdi-link-variant</v-icon>
+            <span>复制全部链接</span>
           </button>
           <button
             v-if="successCount > 0"
@@ -128,72 +151,62 @@
           <button type="button" class="btn-ghost btn-sm" :disabled="uploading" @click="clearFiles">
             清空
           </button>
+          <button
+            type="button"
+            class="btn-primary btn-sm"
+            :disabled="uploading || !selectedChannel || pendingCount === 0"
+            @click="uploadAll"
+          >
+            <v-icon v-if="uploading" size="14" class="spinning">mdi-loading</v-icon>
+            <v-icon v-else size="14">mdi-cloud-upload</v-icon>
+            <span>{{ uploading ? '上传中...' : `开始上传 (${pendingCount})` }}</span>
+          </button>
         </div>
       </div>
 
       <div class="files-list">
-        <div v-for="file in files" :key="file.id" class="file-item">
-          <div class="file-icon" :style="{ color: file.color }">
-            <v-icon size="19">{{ file.icon }}</v-icon>
+        <div v-for="file in files" :key="file.id" class="file-item" :class="`file-item--${file.status}`">
+          <div class="file-thumb">
+            <img v-if="file.previewUrl" :src="file.previewUrl" :alt="file.name" class="file-thumb-img" />
+            <v-icon v-else size="18" :style="{ color: file.color }">{{ file.icon }}</v-icon>
           </div>
+
           <div class="file-info">
-            <div class="file-name">{{ file.name }}</div>
+            <div class="file-name-row">
+              <span class="file-name" :title="file.name">{{ file.name }}</span>
+              <span v-if="file.preparing" class="ui-badge ui-badge--accent">压缩中</span>
+              <span v-else-if="file.compressed" class="ui-badge ui-badge--success">已优化体积</span>
+            </div>
             <div class="file-meta">
               <span class="file-size-num">{{ file.sizeText }}</span>
-              <span v-if="file.preparing" class="ui-badge ui-badge--accent">处理中</span>
-              <span v-if="file.compressed" class="ui-badge ui-badge--success">已压缩</span>
-              <span v-if="file.error" class="file-error">{{ file.error }}</span>
+              <span v-if="file.status === 'uploading'" class="file-progress-num">上传中 {{ Math.round(file.progress) }}%</span>
+              <span v-else-if="file.status === 'success'" class="file-state-ok">上传成功</span>
+              <span v-else-if="file.error" class="file-error">{{ file.error }}</span>
+              <span v-else class="file-state-wait">等待上传</span>
+            </div>
+            <div v-if="file.status === 'uploading'" class="file-progress-bar">
+              <div class="file-progress-fill" :style="{ width: `${Math.min(100, Math.round(file.progress))}%` }"></div>
             </div>
           </div>
-          <div class="file-status">
-            <!-- 上传中 -->
-            <div v-if="file.status === 'uploading'" class="progress-ring">
-              <svg viewBox="0 0 36 36">
-                <path
-                  class="progress-ring-bg"
-                  d="M18 2.0845
-                    a 15.9155 15.9155 0 0 1 0 31.831
-                    a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="progress-ring-fill"
-                  :stroke-dasharray="`${file.progress}, 100`"
-                  d="M18 2.0845
-                    a 15.9155 15.9155 0 0 1 0 31.831
-                    a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-              </svg>
-              <span class="progress-text">{{ Math.round(file.progress) }}</span>
-            </div>
 
-            <!-- 成功 -->
-            <div v-if="file.status === 'success'" class="status-pill status-success" title="上传成功">
-              <v-icon size="15">mdi-check</v-icon>
-            </div>
-
-            <!-- 失败 -->
-            <div v-if="file.status === 'error'" class="status-pill status-error" title="上传失败">
-              <v-icon size="15">mdi-alert</v-icon>
-            </div>
-          </div>
           <div class="file-actions">
             <button
               v-if="file.status === 'success'"
               type="button"
-              class="btn-icon btn-icon-sm"
-              title="复制链接"
+              class="btn-secondary btn-sm"
               @click="showLink(file)"
             >
-              <v-icon size="15">mdi-link</v-icon>
+              <v-icon size="14">mdi-link</v-icon>
+              <span>链接</span>
             </button>
             <button
               v-if="file.status === 'error'"
               type="button"
-              class="btn-icon btn-icon-sm"
-              title="重试"
+              class="btn-secondary btn-sm"
               @click="retryUpload(file)"
             >
-              <v-icon size="15">mdi-refresh</v-icon>
+              <v-icon size="14">mdi-refresh</v-icon>
+              <span>重试</span>
             </button>
             <button
               type="button"
@@ -207,7 +220,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- 链接弹窗 -->
     <div v-if="showLinkDialog" class="dialog-overlay" @click="showLinkDialog = false">
@@ -250,6 +263,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getFileType, getFileIcon, getFileColor, formatFileSize, generateId, copyToClipboard } from '@/utils/helpers'
 import { compressImage } from '@/utils/compress'
 import api from '@/utils/api'
+import UiSelect from '@/components/UiSelect.vue'
 
 const fileInput = ref(null)
 const isDragOver = ref(false)
@@ -288,7 +302,14 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('paste', handlePaste)
+  files.value.forEach(revokePreviewUrl)
 })
+
+function revokePreviewUrl(fileObj) {
+  if (fileObj?.previewUrl) {
+    URL.revokeObjectURL(fileObj.previewUrl)
+  }
+}
 
 async function fetchChannels() {
   try {
@@ -322,6 +343,10 @@ const channelOptions = computed(() => {
     channel: ch
   }))
 })
+
+const channelSelectOptions = computed(() =>
+  channelOptions.value.map(ch => ({ value: ch.key, label: ch.label }))
+)
 
 // 当前选中的渠道对象
 const selectedChannel = computed(() => {
@@ -369,6 +394,7 @@ function addFiles(fileList) {
     const fileObj = {
       id: generateId(),
       file,
+      previewUrl: URL.createObjectURL(file),
       name: file.name,
       size: file.size,
       sizeText: formatFileSize(file.size),
@@ -422,14 +448,17 @@ function removeFile(id) {
     showToast('文件处理中，暂时无法移除', 'warning')
     return
   }
+  revokePreviewUrl(file)
   files.value = files.value.filter(f => f.id !== id)
 }
 
 function clearFiles() {
+  files.value.forEach(revokePreviewUrl)
   files.value = []
 }
 
 function clearSuccessful() {
+  files.value.filter(file => file.status === 'success').forEach(revokePreviewUrl)
   files.value = files.value.filter(file => file.status !== 'success')
 }
 
@@ -590,137 +619,28 @@ function showToast(message, type = 'success') {
 </script>
 
 <style scoped>
-/* 上传区域 */
-.upload-zone {
-  position: relative;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 48px 24px;
-  text-align: center;
-  cursor: pointer;
-  background-color: var(--bg-secondary);
-  background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
-  background-size: 20px 20px;
-  margin-bottom: var(--space-lg);
-  transition: border-color var(--transition-normal), background-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
-}
-
-.upload-zone:hover {
-  border-color: var(--accent);
-  background-color: var(--accent-light);
-  box-shadow: 0 0 0 4px var(--accent-light);
-}
-
-.upload-zone--active {
-  border-color: var(--accent);
-  border-style: solid;
-  background-color: var(--accent-light);
-  box-shadow: 0 0 0 5px var(--accent-ring);
-  transform: scale(1.005);
-}
-
-.upload-icon-badge {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 16px;
-  border-radius: 14px;
+.header-stats {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: var(--accent-light);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  transition: transform var(--transition-fast);
-}
-
-.upload-zone:hover .upload-icon-badge {
-  transform: translateY(-2px);
-}
-
-.upload-title {
-  font-size: 16.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  margin: 0 0 6px;
-}
-
-.upload-subtitle {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0 0 20px;
-}
-
-.upload-cta {
-  padding: 0 18px;
-}
-
-.upload-hints {
-  margin-top: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  gap: 6px;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-tertiary);
 }
 
-.hint-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hint-pill kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-secondary);
-  background: var(--bg-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  box-shadow: 0 1px 0 var(--border);
-}
-
-.hint-dot {
-  opacity: 0.5;
-}
-
-/* 设置卡片 */
-.settings-card {
-  padding: 18px 20px;
-  margin-bottom: var(--space-lg);
-}
-
-.settings-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-lg);
-}
-
-.setting-item {
-  min-width: 0;
-}
-
-/* 警告卡片 */
+/* 警告条 */
 .warning-card {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   background: var(--warning-light);
   border: 1px solid var(--warning-border);
   border-radius: var(--radius-md);
-  margin-bottom: var(--space-lg);
+  margin-bottom: 18px;
 }
 
 .warning-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -748,7 +668,195 @@ function showToast(message, type = 'success') {
   margin: 0;
 }
 
-/* 文件列表 */
+/* 一体化上传工作台 */
+.studio-card {
+  overflow: visible;
+  margin-bottom: 20px;
+}
+
+.studio-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.studio-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+
+.studio-field--grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.studio-control {
+  height: 34px;
+  background-color: var(--bg-secondary);
+  font-size: 13px;
+}
+
+.studio-select {
+  min-width: 172px;
+}
+
+.studio-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.studio-canvas-wrap {
+  padding: 18px;
+}
+
+.upload-zone {
+  position: relative;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 46px 24px 36px;
+  text-align: center;
+  cursor: pointer;
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+  background-size: 20px 20px;
+  transition: border-color var(--transition-normal), background-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-fast);
+}
+
+.upload-zone:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-light);
+}
+
+.upload-zone--active {
+  border-color: var(--accent);
+  border-style: solid;
+  background-color: var(--accent-light);
+  box-shadow: inset 0 0 0 2px var(--accent-ring);
+}
+
+.upload-medallion {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-light);
+  border: 1px solid var(--accent-border);
+  transition: transform var(--transition-normal);
+}
+
+.upload-medallion-inner {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-secondary);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.upload-zone:hover .upload-medallion {
+  transform: translateY(-2px);
+}
+
+.upload-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.upload-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0 0 22px;
+}
+
+.upload-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.paste-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.paste-chip kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.paste-chip-text {
+  margin-left: 3px;
+  color: var(--text-secondary);
+}
+
+.upload-formats {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.format-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-tertiary);
+}
+
+/* 队列卡片 */
 .files-card {
   overflow: hidden;
 }
@@ -758,7 +866,8 @@ function showToast(message, type = 'success') {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px;
+  padding: 13px 18px;
+  background: var(--bg-primary);
   border-bottom: 1px solid var(--border);
 }
 
@@ -769,52 +878,70 @@ function showToast(message, type = 'success') {
 }
 
 .files-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .files-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .files-list {
-  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .file-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  gap: 14px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
   transition: background var(--transition-fast);
+}
+
+.file-item:last-child {
+  border-bottom: none;
 }
 
 .file-item:hover {
   background: var(--bg-hover);
 }
 
-.file-icon {
-  width: 38px;
-  height: 38px;
+.file-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   flex-shrink: 0;
+}
+
+.file-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .file-info {
   flex: 1;
+  min-width: 0;
+}
+
+.file-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -830,7 +957,7 @@ function showToast(message, type = 'success') {
 .file-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
   font-size: 12px;
   color: var(--text-tertiary);
@@ -842,96 +969,68 @@ function showToast(message, type = 'success') {
   font-variant-numeric: tabular-nums;
 }
 
+.file-progress-num {
+  color: var(--accent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-state-ok {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.file-state-wait {
+  color: var(--text-tertiary);
+}
+
 .file-error {
   color: var(--error);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 260px;
+  max-width: 300px;
 }
 
-.file-status {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.file-progress-bar {
+  margin-top: 7px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  overflow: hidden;
 }
 
-.progress-ring {
-  position: relative;
-  width: 30px;
-  height: 30px;
-}
-
-.progress-ring svg {
-  transform: rotate(-90deg);
-}
-
-.progress-ring-bg {
-  fill: none;
-  stroke: var(--bg-tertiary);
-  stroke-width: 3;
-}
-
-.progress-ring-fill {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.25s ease;
-}
-
-.progress-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.status-pill {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.status-success {
-  background: var(--success-light);
-  color: var(--success);
-}
-
-.status-error {
-  background: var(--error-light);
-  color: var(--error);
+.file-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--air1-blue), var(--air1-cyan));
+  border-radius: 999px;
+  transition: width 0.2s ease;
 }
 
 .file-actions {
   display: flex;
-  gap: 4px;
-  opacity: 0.72;
-  transition: opacity var(--transition-fast);
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.file-item:hover .file-actions {
-  opacity: 1;
-}
+@media (max-width: 720px) {
+  .studio-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
 
-@media (max-width: 640px) {
-  .settings-row {
-    grid-template-columns: 1fr;
+  .studio-field {
+    min-width: 0;
+  }
+
+  .studio-divider {
+    display: none;
   }
 
   .upload-zone {
-    padding: 32px 16px;
+    padding: 32px 16px 26px;
   }
 
   .files-header {

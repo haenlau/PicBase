@@ -3,159 +3,122 @@
     <div class="page-header">
       <div class="page-header-copy">
         <h1 class="page-title">安全设置</h1>
-        <p class="page-subtitle">配置管理员账号、API Token 与安全策略</p>
+        <p class="page-subtitle">管理后台登录凭据与外部 API Token 访问权限</p>
       </div>
     </div>
 
-    <div class="settings-layout">
-      <div class="settings-side">
-        <!-- 管理员设置 -->
-        <div class="settings-card ui-card admin-card">
-          <div class="card-header">
-            <div class="card-header-icon">
-              <v-icon size="18">mdi-shield-account</v-icon>
-            </div>
-            <h3 class="card-title">管理员设置</h3>
+    <div class="settings-sections">
+      <!-- 分节 1：管理员账号 -->
+      <section class="settings-band">
+        <div class="band-meta">
+          <div class="band-title-row">
+            <v-icon size="17" class="band-icon">mdi-shield-account</v-icon>
+            <h2 class="band-title">管理员账号</h2>
           </div>
-          <div class="card-body">
-            <div class="form-group">
-              <label class="form-label">用户名</label>
-              <input
-                v-model="securitySettings.username"
-                type="text"
-                class="form-input"
-                placeholder="留空表示无用户名"
-              />
-            </div>
-            <div class="form-group">
-              <label class="form-label">密码</label>
-              <div class="password-input">
-                <input
-                  v-model="securitySettings.password"
-                  :type="showPassword ? 'text' : 'password'"
-                  class="form-input"
-                  placeholder="留空表示不修改"
-                />
-                <button
-                  type="button"
-                  class="password-toggle"
-                  @click="showPassword = !showPassword"
-                >
-                  <v-icon size="17">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
-                </button>
-              </div>
-              <div v-if="securitySettings.password" class="password-strength">
-                <div class="strength-bar">
-                  <div
-                    class="strength-fill"
-                    :class="passwordStrength.class"
-                    :style="{ width: passwordStrength.percent + '%' }"
-                  ></div>
-                </div>
-                <span class="strength-text" :class="passwordStrength.class">
-                  {{ passwordStrength.text }}
-                </span>
-              </div>
-            </div>
-            <button type="button" class="btn-primary" @click="saveSecurity" :disabled="saving">
-              <v-icon v-if="saving" size="15" class="spinning">mdi-loading</v-icon>
-              <v-icon v-else size="15">mdi-content-save</v-icon>
-              {{ saving ? '保存中...' : '保存修改' }}
-            </button>
+          <p class="band-desc">用于登录 PicBase 管理后台。登录会话通过 Cookie 保持，默认有效期 14 天。</p>
+          <div class="band-note">
+            <v-icon size="14" color="warning">mdi-alert</v-icon>
+            <span>忘记密码时，可在 Cloudflare KV/D1 删除 <code class="inline-code">manage@sysConfig@security</code> 重置。</span>
           </div>
         </div>
 
-        <!-- 安全说明 -->
-        <div class="settings-card ui-card info-card">
-          <div class="card-header">
-            <div class="card-header-icon">
-              <v-icon size="18">mdi-information</v-icon>
-            </div>
-            <h3 class="card-title">安全说明</h3>
-          </div>
-          <div class="card-body">
-            <div class="info-list">
-              <div class="info-item">
-                <div class="info-icon info-icon-primary">
-                  <v-icon size="16">mdi-account-key</v-icon>
+        <div class="band-content">
+          <div class="band-card ui-card">
+            <div class="band-card-body">
+              <div class="form-grid-2">
+                <div class="form-group mb-0">
+                  <label class="form-label">用户名</label>
+                  <input
+                    v-model="securitySettings.username"
+                    type="text"
+                    class="form-input"
+                    placeholder="留空表示无用户名"
+                  />
                 </div>
-                <div class="info-content">
-                  <p class="info-title">管理员账号</p>
-                  <p class="info-desc">用于登录管理后台，管理文件与系统配置</p>
-                </div>
-              </div>
-              <div class="info-item">
-                <div class="info-icon info-icon-warning">
-                  <v-icon size="16">mdi-shield-alert</v-icon>
-                </div>
-                <div class="info-content">
-                  <p class="info-title">密码安全</p>
-                  <p class="info-desc">建议设置高强度密码并定期更换</p>
-                </div>
-              </div>
-              <div class="info-item">
-                <div class="info-icon info-icon-info">
-                  <v-icon size="16">mdi-cookie</v-icon>
-                </div>
-                <div class="info-content">
-                  <p class="info-title">会话管理</p>
-                  <p class="info-desc">登录状态通过 Cookie 保存，有效期 14 天</p>
-                </div>
-              </div>
-              <div class="info-item">
-                <div class="info-icon info-icon-success">
-                  <v-icon size="16">mdi-key-variant</v-icon>
-                </div>
-                <div class="info-content">
-                  <p class="info-title">API Token</p>
-                  <p class="info-desc">外部脚本可用 <code class="inline-code">Authorization: Bearer</code> 调用上传接口</p>
+                <div class="form-group mb-0">
+                  <label class="form-label">新密码</label>
+                  <div class="password-input">
+                    <input
+                      v-model="securitySettings.password"
+                      :type="showPassword ? 'text' : 'password'"
+                      class="form-input"
+                      placeholder="留空表示保持原密码不变"
+                    />
+                    <button
+                      type="button"
+                      class="password-toggle"
+                      @click="showPassword = !showPassword"
+                    >
+                      <v-icon size="16">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+                    </button>
+                  </div>
+                  <div v-if="securitySettings.password" class="password-strength">
+                    <div class="strength-bar">
+                      <div
+                        class="strength-fill"
+                        :class="passwordStrength.class"
+                        :style="{ width: passwordStrength.percent + '%' }"
+                      ></div>
+                    </div>
+                    <span class="strength-text" :class="passwordStrength.class">
+                      {{ passwordStrength.text }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="warning-box">
-              <v-icon size="16" color="warning" class="warning-box-icon">mdi-alert</v-icon>
-              <div>
-                <p><strong>忘记密码？</strong></p>
-                <p>在 Cloudflare Dashboard 中进入 Pages 项目，找到绑定的 KV 或 D1 数据库，删除键名为 <code class="inline-code">manage@sysConfig@security</code> 的记录即可重置。</p>
-              </div>
+            <div class="band-card-footer">
+              <span class="footer-hint">建议使用包含字母与数字的 12 位以上密码</span>
+              <button type="button" class="btn-primary btn-sm" @click="saveSecurity" :disabled="saving">
+                <v-icon v-if="saving" size="14" class="spinning">mdi-loading</v-icon>
+                <v-icon v-else size="14">mdi-content-save</v-icon>
+                <span>{{ saving ? '保存中...' : '保存更改' }}</span>
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="settings-main">
-        <!-- API Token -->
-        <div class="settings-card ui-card token-card">
-          <div class="card-header">
-            <div class="card-header-icon">
-              <v-icon size="18">mdi-key-variant</v-icon>
-            </div>
-            <h3 class="card-title">API Token 管理</h3>
+      <!-- 分节 2：创建 API Token -->
+      <section class="settings-band">
+        <div class="band-meta">
+          <div class="band-title-row">
+            <v-icon size="17" class="band-icon">mdi-key-variant</v-icon>
+            <h2 class="band-title">签发 API Token</h2>
           </div>
-          <div class="card-body">
-            <div class="token-form">
-              <div class="form-group">
-                <label class="form-label">Token 名称</label>
-                <input
-                  v-model="tokenForm.name"
-                  type="text"
-                  class="form-input"
-                  placeholder="例如 upload-client"
-                />
+          <p class="band-desc">外部脚本、PicGo 或 CI 工具可通过 <code class="inline-code">Authorization: Bearer</code> 请求头直接调用接口。</p>
+          <div class="band-note">
+            <v-icon size="14" color="warning">mdi-alert</v-icon>
+            <span>明文 Token 仅在签发后显示一次，请立即复制并妥善保管。</span>
+          </div>
+        </div>
+
+        <div class="band-content">
+          <div class="band-card ui-card">
+            <div class="band-card-body">
+              <div class="form-grid-2 token-inputs">
+                <div class="form-group mb-0">
+                  <label class="form-label">Token 名称</label>
+                  <input
+                    v-model="tokenForm.name"
+                    type="text"
+                    class="form-input"
+                    placeholder="例如 upload-client"
+                  />
+                </div>
+                <div class="form-group mb-0">
+                  <label class="form-label">Owner</label>
+                  <input
+                    v-model="tokenForm.owner"
+                    type="text"
+                    class="form-input"
+                    placeholder="例如 admin"
+                  />
+                </div>
               </div>
 
-              <div class="form-group">
-                <label class="form-label">Owner</label>
-                <input
-                  v-model="tokenForm.owner"
-                  type="text"
-                  class="form-input"
-                  placeholder="例如 admin"
-                />
-              </div>
-
-              <div class="form-group token-permissions-group">
+              <div class="form-group mb-0">
                 <label class="form-label">权限范围</label>
                 <div class="permission-grid">
                   <label
@@ -177,54 +140,67 @@
                 </div>
               </div>
 
-              <button class="btn-primary" type="button" @click="createToken" :disabled="creatingToken">
-                <v-icon v-if="creatingToken" size="15" class="spinning">mdi-loading</v-icon>
-                <v-icon v-else size="15">mdi-plus</v-icon>
-                {{ creatingToken ? '创建中...' : '创建 Token' }}
-              </button>
-            </div>
-
-            <div v-if="createdToken" class="token-result-box">
-              <div class="token-result-head">
-                <div>
-                  <p class="token-result-title">Token 已创建</p>
-                  <p class="token-result-desc">明文只会显示一次，请立即复制保存。</p>
+              <!-- 新创建 Token 一次性展示 -->
+              <div v-if="createdToken" class="token-result-box">
+                <div class="token-result-head">
+                  <div>
+                    <p class="token-result-title">Token 已创建，请立即保存</p>
+                    <p class="token-result-desc">关闭后将无法再次查看完整明文。</p>
+                  </div>
+                  <button class="btn-ghost btn-sm" type="button" @click="createdToken = null">
+                    关闭
+                  </button>
                 </div>
-                <button class="btn-ghost btn-sm" type="button" @click="createdToken = null">
-                  关闭
-                </button>
-              </div>
 
-              <div class="token-secret-row">
-                <input class="form-input secret-input" :value="createdToken.token" readonly />
-                <button class="btn-secondary btn-sm secret-copy-btn" type="button" @click="copyCreatedToken">
-                  复制
-                </button>
-              </div>
+                <div class="token-secret-row">
+                  <input class="form-input secret-input" :value="createdToken.token" readonly />
+                  <button class="btn-secondary btn-sm secret-copy-btn" type="button" @click="copyCreatedToken">
+                    复制 Token
+                  </button>
+                </div>
 
-              <div class="token-result-meta">
-                <span>名称：{{ createdToken.name }}</span>
-                <span>权限：{{ formatPermissions(createdToken.permissions) }}</span>
+                <div class="token-result-meta">
+                  <span>名称：{{ createdToken.name }}</span>
+                  <span>权限：{{ formatPermissions(createdToken.permissions) }}</span>
+                </div>
               </div>
             </div>
 
-            <div class="token-section-header">
-              <div class="token-section-title">
-                <h4 class="section-title">已有 Token</h4>
-                <span class="ui-badge ui-badge--neutral">{{ apiTokens.length }}</span>
-              </div>
-              <button class="btn-ghost btn-sm" type="button" @click="fetchTokens" :disabled="tokenLoading">
-                <v-icon size="15" :class="{ spinning: tokenLoading }">mdi-refresh</v-icon>
-                刷新
+            <div class="band-card-footer">
+              <span class="footer-hint">已选权限：{{ formatPermissions(selectedPermissions) }}</span>
+              <button class="btn-primary btn-sm" type="button" @click="createToken" :disabled="creatingToken">
+                <v-icon v-if="creatingToken" size="14" class="spinning">mdi-loading</v-icon>
+                <v-icon v-else size="14">mdi-plus</v-icon>
+                <span>{{ creatingToken ? '创建中...' : '创建 Token' }}</span>
               </button>
             </div>
+          </div>
+        </div>
+      </section>
 
+      <!-- 分节 3：已有 Token -->
+      <section class="settings-band">
+        <div class="band-meta">
+          <div class="band-title-row">
+            <v-icon size="17" class="band-icon">mdi-account-key</v-icon>
+            <h2 class="band-title">已有 Token</h2>
+            <span class="ui-badge ui-badge--neutral">{{ apiTokens.length }}</span>
+          </div>
+          <p class="band-desc">查看当前生效的 API 凭据，列表中仅展示掩码，可随时撤销不再使用的 Token。</p>
+          <button class="btn-secondary btn-sm band-action-btn" type="button" @click="fetchTokens" :disabled="tokenLoading">
+            <v-icon size="14" :class="{ spinning: tokenLoading }">mdi-refresh</v-icon>
+            <span>刷新列表</span>
+          </button>
+        </div>
+
+        <div class="band-content">
+          <div class="band-card ui-card">
             <div v-if="tokenLoading" class="token-empty">
-              <v-icon size="17" class="spinning">mdi-loading</v-icon>
-              <span>正在加载 Token...</span>
+              <v-icon size="16" class="spinning">mdi-loading</v-icon>
+              <span>正在加载 Token 列表...</span>
             </div>
             <div v-else-if="!apiTokens.length" class="token-empty">
-              <v-icon size="17">mdi-key-variant</v-icon>
+              <v-icon size="18">mdi-key-variant</v-icon>
               <span>还没有创建 API Token</span>
             </div>
             <div v-else class="token-list">
@@ -233,16 +209,15 @@
                   <div class="token-topline">
                     <span class="token-name">{{ token.name }}</span>
                     <span class="ui-badge ui-badge--neutral">{{ token.owner || 'admin' }}</span>
-                  </div>
-                  <div class="token-meta">
-                    <span>创建：{{ formatDate(token.createdAt) }}</span>
-                    <span>过期：{{ formatExpiresAt(token.expiresAt) }}</span>
-                    <span v-if="token.autoDelete">自动删除</span>
-                  </div>
-                  <div class="token-permissions">
                     <span v-for="perm in token.permissions" :key="perm" class="ui-badge ui-badge--accent">
                       {{ permissionLabel(perm) }}
                     </span>
+                  </div>
+                  <div class="token-meta">
+                    <span>创建于 {{ formatDate(token.createdAt) }}</span>
+                    <span>·</span>
+                    <span>过期：{{ formatExpiresAt(token.expiresAt) }}</span>
+                    <span v-if="token.autoDelete">· 自动删除</span>
                   </div>
                 </div>
 
@@ -255,22 +230,14 @@
                     @click="requestDeleteToken(token)"
                     :disabled="tokenDeleting"
                   >
-                    <v-icon size="14">mdi-delete</v-icon>
+                    <v-icon size="15">mdi-delete</v-icon>
                   </button>
                 </div>
               </div>
             </div>
-
-            <div class="warning-box token-note">
-              <v-icon size="16" color="warning" class="warning-box-icon">mdi-alert</v-icon>
-              <div>
-                <p><strong>安全提示</strong></p>
-                <p>Token 只会在创建后完整显示一次，列表中仅展示掩码。</p>
-              </div>
-            </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- 删除 Token 确认弹窗 -->
@@ -536,75 +503,132 @@ function showToast(message, type = 'success') {
 </script>
 
 <style scoped>
-.settings-layout {
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-band {
   display: grid;
-  grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(240px, 296px) minmax(0, 1fr);
+  gap: 28px;
+  padding: 26px 0;
+  border-top: 1px solid var(--border);
   align-items: start;
 }
 
-.settings-side {
+.settings-band:first-child {
+  padding-top: 4px;
+  border-top: none;
+}
+
+.band-meta {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  min-width: 0;
+  gap: 8px;
 }
 
-.settings-main,
-.token-card {
-  min-width: 0;
-}
-
-.settings-card {
-  overflow: hidden;
-}
-
-.card-header {
+.band-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 15px 18px;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
 }
 
-.card-header-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  flex-shrink: 0;
+.band-icon {
+  color: var(--accent);
 }
 
-.card-title {
-  font-size: 14.5px;
+.band-title {
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0;
 }
 
-.card-body {
-  padding: 18px;
+.band-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0;
 }
 
+.band-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-light);
+  border: 1px solid var(--warning-border);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.band-note .v-icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.band-action-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.band-content {
+  min-width: 0;
+}
+
+.band-card {
+  overflow: hidden;
+}
+
+.band-card-body {
+  padding: 20px;
+}
+
+.band-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border);
+}
+
+.footer-hint {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.token-inputs {
+  margin-bottom: 18px;
+}
+
+/* 密码输入与强度 */
 .password-input {
   position: relative;
 }
 
 .password-input .form-input {
-  padding-right: 38px;
+  padding-right: 36px;
 }
 
 .password-toggle {
   position: absolute;
-  right: 6px;
+  right: 5px;
   top: 50%;
   transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   background: transparent;
   border: none;
   border-radius: var(--radius-xs);
@@ -613,7 +637,6 @@ function showToast(message, type = 'success') {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
 .password-toggle:hover {
@@ -621,7 +644,6 @@ function showToast(message, type = 'success') {
   background: var(--bg-hover);
 }
 
-/* 密码强度 */
 .password-strength {
   display: flex;
   align-items: center;
@@ -660,124 +682,7 @@ function showToast(message, type = 'success') {
 .strength-text.strength-good { color: var(--info); }
 .strength-text.strength-strong { color: var(--success); }
 
-/* 信息列表 */
-.info-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.info-item {
-  display: flex;
-  gap: 12px;
-}
-
-.info-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-
-.info-icon-primary,
-.info-icon-info {
-  background: var(--accent-light);
-  color: var(--accent);
-}
-
-.info-icon-warning {
-  background: var(--warning-light);
-  color: var(--warning);
-}
-
-.info-icon-success {
-  background: var(--success-light);
-  color: var(--success);
-}
-
-.info-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.info-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 2px;
-}
-
-.info-desc {
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.5;
-}
-
-.inline-code {
-  padding: 1px 5px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 11.5px;
-  color: var(--text-primary);
-}
-
-/* 警告框 */
-.warning-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--warning-light);
-  border: 1px solid var(--warning-border);
-  border-radius: var(--radius-sm);
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  line-height: 1.55;
-}
-
-.warning-box-icon {
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-
-.warning-box p {
-  margin: 0;
-}
-
-.warning-box p + p {
-  margin-top: 3px;
-}
-
-.warning-box strong {
-  color: var(--text-primary);
-}
-
-/* API Token */
-.token-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.token-form .form-group {
-  margin-bottom: 0;
-}
-
-.token-permissions-group {
-  grid-column: 1 / -1;
-}
-
-.token-form .btn-primary {
-  justify-self: start;
-}
-
+/* 权限选择卡片 */
 .permission-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -788,7 +693,7 @@ function showToast(message, type = 'success') {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  padding: 10px 12px;
+  padding: 11px 12px;
   background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -831,9 +736,10 @@ function showToast(message, type = 'success') {
   color: var(--text-secondary);
 }
 
+/* 新建 Token 展示盒 */
 .token-result-box {
   padding: 14px 16px;
-  margin-bottom: 18px;
+  margin-top: 18px;
   background: var(--accent-light);
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);
@@ -866,10 +772,6 @@ function showToast(message, type = 'success') {
   gap: 8px;
 }
 
-.secret-copy-btn {
-  height: 34px;
-}
-
 .secret-input {
   flex: 1;
   min-width: 0;
@@ -877,6 +779,10 @@ function showToast(message, type = 'success') {
   background: var(--bg-secondary);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.secret-copy-btn {
+  height: 34px;
 }
 
 .token-result-meta {
@@ -888,38 +794,13 @@ function showToast(message, type = 'success') {
   color: var(--text-secondary);
 }
 
-.token-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 20px 0 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-
-.token-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.section-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
+/* Token 列表 */
 .token-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 24px 16px;
-  background: var(--bg-primary);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
+  padding: 36px 20px;
   color: var(--text-tertiary);
   font-size: 13px;
 }
@@ -927,23 +808,24 @@ function showToast(message, type = 'success') {
 .token-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .token-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--transition-fast);
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition-fast);
+}
+
+.token-item:last-child {
+  border-bottom: none;
 }
 
 .token-item:hover {
-  border-color: var(--border-hover);
+  background: var(--bg-hover);
 }
 
 .token-main {
@@ -955,7 +837,7 @@ function showToast(message, type = 'success') {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 5px;
 }
 
@@ -963,22 +845,16 @@ function showToast(message, type = 'success') {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
+  margin-right: 2px;
 }
 
 .token-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px;
   color: var(--text-tertiary);
   font-size: 12px;
-  margin-bottom: 8px;
   font-variant-numeric: tabular-nums;
-}
-
-.token-permissions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
 }
 
 .token-side {
@@ -989,9 +865,9 @@ function showToast(message, type = 'success') {
 }
 
 .token-preview {
-  max-width: 152px;
-  padding: 3px 8px;
-  background: var(--bg-secondary);
+  max-width: 158px;
+  padding: 4px 8px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
   overflow: hidden;
@@ -1001,41 +877,22 @@ function showToast(message, type = 'success') {
   font-size: 11.5px;
 }
 
-.token-note {
-  margin-top: 16px;
-}
-
-@media (max-width: 1100px) {
-  .settings-layout {
+@media (max-width: 960px) {
+  .settings-band {
     grid-template-columns: 1fr;
-  }
-
-  .settings-side,
-  .settings-main {
-    display: contents;
-  }
-
-  .admin-card {
-    order: 1;
-  }
-
-  .token-card {
-    order: 2;
-  }
-
-  .info-card {
-    order: 3;
+    gap: 14px;
   }
 }
 
-@media (max-width: 768px) {
-  .token-form,
+@media (max-width: 680px) {
+  .form-grid-2,
   .permission-grid {
     grid-template-columns: 1fr;
   }
 
-  .token-permissions-group {
-    grid-column: auto;
+  .band-card-footer {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .token-secret-row,

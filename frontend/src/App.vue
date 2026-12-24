@@ -1,5 +1,5 @@
 <template>
-  <v-app>
+  <v-app :style="appLayoutStyle">
     <!-- 独立页面模式（登录 / 404） -->
     <template v-if="isStandalonePage">
       <button
@@ -19,14 +19,14 @@
       </v-main>
     </template>
 
-    <!-- 标准后台布局 -->
+    <!-- 标准工作台布局 -->
     <template v-else>
       <v-navigation-drawer
         v-model="drawer"
         :rail="isDesktop && rail"
         :permanent="isDesktop"
         :temporary="!isDesktop"
-        :width="244"
+        :width="248"
         :rail-width="68"
         class="app-sidebar"
       >
@@ -34,10 +34,13 @@
         <div class="sidebar-header" :class="{ 'is-rail': isDesktop && rail }">
           <router-link to="/" class="brand-link">
             <div class="logo-icon">
-              <v-icon size="19">mdi-cloud-upload</v-icon>
+              <v-icon size="18">mdi-cloud-upload</v-icon>
             </div>
             <div v-if="!(isDesktop && rail)" class="logo-copy">
-              <span class="logo-text">PicBase</span>
+              <div class="logo-title-row">
+                <span class="logo-text">PicBase</span>
+                <span class="logo-version">v3</span>
+              </div>
               <span class="logo-kicker">Air1 Quick Tools</span>
             </div>
           </router-link>
@@ -54,7 +57,12 @@
 
         <!-- 导航菜单 -->
         <nav class="sidebar-nav">
-          <div v-for="group in navGroups" :key="group.title" class="nav-group">
+          <div
+            v-for="(group, gIdx) in navGroups"
+            :key="group.title"
+            class="nav-group"
+            :class="{ 'is-rail-divided': isDesktop && rail && gIdx > 0 }"
+          >
             <div v-if="!(isDesktop && rail)" class="nav-group-label">{{ group.title }}</div>
             <router-link
               v-for="item in group.items"
@@ -65,7 +73,7 @@
               :title="isDesktop && rail ? item.label : undefined"
               @click="handleNavClick"
             >
-              <v-icon size="19" class="nav-icon">{{ item.icon }}</v-icon>
+              <v-icon size="18" class="nav-icon">{{ item.icon }}</v-icon>
               <span v-if="!(isDesktop && rail)" class="nav-label">{{ item.label }}</span>
             </router-link>
           </div>
@@ -73,15 +81,36 @@
 
         <!-- 底部操作 -->
         <div class="sidebar-footer">
+          <!-- 展开态：分段主题开关 -->
+          <div v-if="!(isDesktop && rail)" class="theme-segment" role="group" aria-label="外观模式">
+            <button
+              type="button"
+              class="theme-segment-btn"
+              :class="{ active: !isDark }"
+              @click="setTheme(false)"
+            >
+              <v-icon size="14">mdi-weather-sunny</v-icon>
+              <span>浅色</span>
+            </button>
+            <button
+              type="button"
+              class="theme-segment-btn"
+              :class="{ active: isDark }"
+              @click="setTheme(true)"
+            >
+              <v-icon size="14">mdi-weather-night</v-icon>
+              <span>深色</span>
+            </button>
+          </div>
+          <!-- 收起态：单图标按钮 -->
           <button
+            v-else
             type="button"
-            class="nav-item nav-item-btn"
-            :class="{ 'is-rail': isDesktop && rail }"
-            :title="isDesktop && rail ? (isDark ? '浅色模式' : '深色模式') : undefined"
+            class="nav-item nav-item-btn is-rail"
+            :title="isDark ? '切换浅色模式' : '切换深色模式'"
             @click="toggleTheme"
           >
-            <v-icon size="19" class="nav-icon">{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
-            <span v-if="!(isDesktop && rail)" class="nav-label">{{ isDark ? '浅色模式' : '深色模式' }}</span>
+            <v-icon size="18" class="nav-icon">{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
           </button>
 
           <button
@@ -92,7 +121,7 @@
             :title="isDesktop && rail ? '退出登录' : undefined"
             @click="handleLogout"
           >
-            <v-icon size="19" class="nav-icon">mdi-logout</v-icon>
+            <v-icon size="18" class="nav-icon">mdi-logout</v-icon>
             <span v-if="!(isDesktop && rail)" class="nav-label">退出登录</span>
           </button>
           <router-link
@@ -102,27 +131,41 @@
             :class="{ 'is-rail': isDesktop && rail }"
             :title="isDesktop && rail ? '登录' : undefined"
           >
-            <v-icon size="19" class="nav-icon">mdi-login</v-icon>
-            <span v-if="!(isDesktop && rail)" class="nav-label">登录</span>
+            <v-icon size="18" class="nav-icon">mdi-login</v-icon>
+            <span v-if="!(isDesktop && rail)" class="nav-label">登录管理</span>
           </router-link>
         </div>
       </v-navigation-drawer>
 
-      <!-- 顶部应用栏（移动端） -->
-      <v-app-bar v-if="!isDesktop" elevation="0" height="56" class="mobile-bar">
-        <button type="button" class="btn-icon btn-icon-ghost ml-2" @click="drawer = !drawer">
-          <v-icon size="20">mdi-menu</v-icon>
-        </button>
-        <div class="mobile-brand">
-          <div class="logo-icon logo-icon-sm">
-            <v-icon size="15">mdi-cloud-upload</v-icon>
+      <!-- 顶部栏（桌面为通透面包屑条，移动端带菜单按钮） -->
+      <v-app-bar elevation="0" height="54" class="workspace-topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <button v-if="!isDesktop" type="button" class="btn-icon btn-icon-sm btn-icon-ghost" @click="drawer = !drawer">
+              <v-icon size="19">mdi-menu</v-icon>
+            </button>
+            <div class="topbar-crumb">
+              <span class="crumb-root">PicBase</span>
+              <v-icon size="14" class="crumb-sep">mdi-chevron-right</v-icon>
+              <span class="crumb-current">{{ currentNavLabel }}</span>
+            </div>
           </div>
-          <span class="mobile-title">PicBase</span>
+          <div class="topbar-right">
+            <router-link v-if="route.path !== '/'" to="/" class="btn-primary btn-sm topbar-upload-btn">
+              <v-icon size="14">mdi-cloud-upload</v-icon>
+              <span>上传图片</span>
+            </router-link>
+            <button
+              v-if="!isDesktop"
+              type="button"
+              class="btn-icon btn-icon-sm btn-icon-ghost"
+              :title="isDark ? '切换浅色模式' : '切换深色模式'"
+              @click="toggleTheme"
+            >
+              <v-icon size="18">{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
+            </button>
+          </div>
         </div>
-        <v-spacer />
-        <button type="button" class="btn-icon btn-icon-ghost mr-2" @click="toggleTheme">
-          <v-icon size="19">{{ isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
-        </button>
       </v-app-bar>
 
       <!-- 主内容区 -->
@@ -160,6 +203,10 @@ const rail = ref(false)
 
 const isStandalonePage = computed(() => route.name === 'Login' || route.name === 'NotFound')
 
+const appLayoutStyle = computed(() => ({
+  '--sidebar-width': !isStandalonePage.value && isDesktop.value ? (rail.value ? '68px' : '248px') : '0px'
+}))
+
 const navGroups = [
   {
     title: '工作台',
@@ -169,7 +216,7 @@ const navGroups = [
     ]
   },
   {
-    title: '系统与文档',
+    title: '配置与文档',
     items: [
       { path: '/channels', icon: 'mdi-cloud-outline', label: '渠道配置' },
       { path: '/settings', icon: 'mdi-cog-outline', label: '安全设置' },
@@ -178,12 +225,18 @@ const navGroups = [
   }
 ]
 
+const currentNavLabel = computed(() => {
+  for (const group of navGroups) {
+    const match = group.items.find(item => item.path === route.path)
+    if (match) return match.label
+  }
+  return '工作台'
+})
+
 onMounted(() => {
   const savedTheme = localStorage.getItem('theme')
   if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-    isDark.value = true
-    theme.global.name.value = 'darkTheme'
-    document.documentElement.setAttribute('data-theme', 'dark')
+    setTheme(true, false)
   }
 
   checkAuth()
@@ -227,11 +280,17 @@ function isActive(path) {
   return route.path === path
 }
 
+function setTheme(dark, persist = true) {
+  isDark.value = dark
+  theme.global.name.value = dark ? 'darkTheme' : 'lightTheme'
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : '')
+  if (persist) {
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }
+}
+
 function toggleTheme() {
-  isDark.value = !isDark.value
-  theme.global.name.value = isDark.value ? 'darkTheme' : 'lightTheme'
-  document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : '')
-  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
+  setTheme(!isDark.value)
 }
 
 async function handleLogout() {
@@ -256,72 +315,83 @@ router.afterEach(() => {
   right: 20px;
   z-index: 20;
   background: var(--bg-glass);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
 }
 
+/* Sidebar */
 .sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 16px 14px;
+  padding: 12px 14px;
+  height: 54px;
   border-bottom: 1px solid var(--border);
-  min-height: 64px;
 }
 
 .sidebar-header.is-rail {
+  height: auto;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
-  padding: 14px 8px;
+  gap: 8px;
+  padding: 12px 8px;
 }
 
 .brand-link {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   text-decoration: none;
   min-width: 0;
 }
 
 .logo-icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--air1-blue), var(--air1-cyan));
+  background: linear-gradient(135deg, #1A84FF, #00A6FF);
   color: #FFFFFF;
   border-radius: 9px;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(15, 124, 255, 0.28);
-}
-
-.logo-icon-sm {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(15, 124, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .logo-copy {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   min-width: 0;
 }
 
+.logo-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .logo-text {
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--text-primary);
 }
 
+.logo-version {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
 .logo-kicker {
   font-size: 11px;
   color: var(--text-tertiary);
-  letter-spacing: 0.01em;
+  line-height: 1.2;
 }
 
 .rail-toggle {
@@ -357,20 +427,23 @@ router.afterEach(() => {
 .nav-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.nav-group.is-rail-divided {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .nav-group-label {
-  padding: 0 10px 6px;
+  padding: 0 10px 5px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--text-tertiary);
 }
 
 .nav-item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -383,7 +456,8 @@ router.afterEach(() => {
   cursor: pointer;
   font-size: 13.5px;
   font-weight: 500;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  border: 1px solid transparent;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
 }
 
 .nav-item.is-rail {
@@ -392,7 +466,6 @@ router.afterEach(() => {
 }
 
 .nav-item-btn {
-  border: none;
   background: transparent;
   font-family: inherit;
   text-align: left;
@@ -404,28 +477,17 @@ router.afterEach(() => {
 }
 
 .nav-item.active {
-  background: var(--accent-light);
+  background: var(--bg-active-pill);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-pill);
+}
+
+.nav-item.active .nav-icon {
   color: var(--accent);
-}
-
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
-.nav-item.is-rail.active::before {
-  display: none;
 }
 
 .nav-icon {
   flex-shrink: 0;
-  opacity: 0.9;
 }
 
 .nav-label {
@@ -439,7 +501,44 @@ router.afterEach(() => {
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+}
+
+.theme-segment {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.theme-segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.theme-segment-btn:hover {
+  color: var(--text-primary);
+}
+
+.theme-segment-btn.active {
+  background: var(--bg-active-pill);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-pill);
 }
 
 .nav-item-logout:hover {
@@ -447,18 +546,43 @@ router.afterEach(() => {
   background: var(--error-light);
 }
 
-.mobile-brand {
+/* Workspace Topbar */
+.topbar-inner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.topbar-left,
+.topbar-right {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: 8px;
 }
 
-.mobile-title {
-  font-size: 15.5px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.topbar-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.crumb-root {
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.crumb-sep {
+  color: var(--text-tertiary);
+  opacity: 0.7;
+}
+
+.crumb-current {
   color: var(--text-primary);
+  font-weight: 600;
 }
 
 .main-layout {
@@ -478,12 +602,18 @@ router.afterEach(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 16px var(--space-xl) 22px;
+  padding: 16px 24px 24px;
   color: var(--text-tertiary);
   font-size: 12px;
 }
 
 .footer-dot {
   opacity: 0.6;
+}
+
+@media (max-width: 1023px) {
+  .topbar-inner {
+    padding: 0 12px;
+  }
 }
 </style>

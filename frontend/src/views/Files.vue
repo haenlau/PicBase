@@ -3,26 +3,27 @@
     <!-- 页面标题 -->
     <div class="page-header">
       <div class="page-header-copy">
-        <h1 class="page-title">文件管理</h1>
-        <p class="page-subtitle">浏览、检索、分类与管理已上传的图片资源</p>
+        <div class="title-row">
+          <h1 class="page-title">文件管理</h1>
+          <span v-if="!loading" class="ui-badge ui-badge--neutral count-badge">
+            {{ visibleFiles.length }} 个文件<template v-if="visibleDirectories.length"> · {{ visibleDirectories.length }} 个文件夹</template>
+          </span>
+        </div>
+        <p class="page-subtitle">检索、预览、整理与批量管理已上传的图片资源</p>
       </div>
       <div class="page-header-actions">
         <button type="button" class="btn-secondary btn-sm" @click="showNewFolderDialog = true">
           <v-icon size="15">mdi-folder-plus</v-icon>
-          新建文件夹
-        </button>
-        <button type="button" class="btn-primary btn-sm" @click="$router.push('/')">
-          <v-icon size="15">mdi-cloud-upload</v-icon>
-          上传图片
+          <span>新建文件夹</span>
         </button>
       </div>
     </div>
 
-    <!-- 工具栏 -->
+    <!-- 统一控制栏 -->
     <div class="toolbar ui-card">
       <div class="toolbar-left">
         <div class="search-box">
-          <v-icon size="17" class="search-icon">mdi-magnify</v-icon>
+          <v-icon size="16" class="search-icon">mdi-magnify</v-icon>
           <input
             v-model="searchQuery"
             type="text"
@@ -30,26 +31,42 @@
             placeholder="搜索文件名..."
             @input="debouncedSearch"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="search-clear"
+            title="清空搜索"
+            @click="clearSearch"
+          >
+            <v-icon size="14">mdi-close</v-icon>
+          </button>
         </div>
       </div>
+
       <div class="toolbar-right">
-        <select v-model="filterChannel" class="form-select toolbar-select">
-          <option value="">全部渠道</option>
-          <option v-for="ch in channelOptions" :key="ch" :value="ch">{{ ch }}</option>
-        </select>
-        <select v-model="filterType" class="form-select toolbar-select toolbar-select-sm">
-          <option v-for="item in fileTypeOptions" :key="item.value" :value="item.value">
-            {{ item.label }}
-          </option>
-        </select>
-        <select v-model="sortBy" class="form-select toolbar-select toolbar-select-md">
-          <option value="time-desc">最新优先</option>
-          <option value="time-asc">最早优先</option>
-          <option value="name-asc">名称 A-Z</option>
-          <option value="name-desc">名称 Z-A</option>
-          <option value="size-desc">体积从大到小</option>
-          <option value="size-asc">体积从小到大</option>
-        </select>
+        <div class="filter-cluster">
+          <UiSelect
+            v-model="filterChannel"
+            :options="channelFilterOptions"
+            size="sm"
+            class="toolbar-select"
+          />
+          <UiSelect
+            v-model="filterType"
+            :options="fileTypeOptions"
+            size="sm"
+            class="toolbar-select toolbar-select-sm"
+          />
+          <UiSelect
+            v-model="sortBy"
+            :options="sortOptions"
+            size="sm"
+            class="toolbar-select toolbar-select-md"
+          />
+        </div>
+
+        <div class="toolbar-sep" aria-hidden="true"></div>
+
         <div class="view-toggle" role="group" aria-label="视图切换">
           <button
             type="button"
@@ -58,7 +75,7 @@
             title="网格视图"
             @click="viewMode = 'grid'"
           >
-            <v-icon size="17">mdi-view-grid</v-icon>
+            <v-icon size="16">mdi-view-grid</v-icon>
           </button>
           <button
             type="button"
@@ -67,19 +84,20 @@
             title="列表视图"
             @click="viewMode = 'list'"
           >
-            <v-icon size="17">mdi-view-list</v-icon>
+            <v-icon size="16">mdi-view-list</v-icon>
           </button>
         </div>
-        <button type="button" class="btn-icon" title="刷新列表" @click="refreshFiles()">
-          <v-icon size="17" :class="{ spinning: loading }">mdi-refresh</v-icon>
+
+        <button type="button" class="btn-icon toolbar-refresh" title="刷新列表" @click="refreshFiles()">
+          <v-icon size="16" :class="{ spinning: loading }">mdi-refresh</v-icon>
         </button>
       </div>
     </div>
 
-    <!-- 面包屑导航 -->
+    <!-- 面包屑路径条 -->
     <div v-if="currentDir" class="breadcrumb">
       <button type="button" class="breadcrumb-item" @click="navigateToDir('')">
-        <v-icon size="15">mdi-home</v-icon>
+        <v-icon size="14">mdi-home</v-icon>
         <span>根目录</span>
       </button>
       <template v-for="(part, index) in currentDir.split('/').filter(Boolean)" :key="index">
@@ -94,130 +112,109 @@
       </template>
     </div>
 
-    <!-- 批量操作 -->
-    <transition name="fade">
-      <div v-if="selectedFiles.length > 0" class="batch-bar">
-        <span class="batch-info">已选择 <strong>{{ selectedFiles.length }}</strong> 项</span>
-        <div class="batch-actions">
-          <button type="button" class="btn-sm btn-secondary" @click="moveSelectedFiles">
-            <v-icon size="14">mdi-folder-move</v-icon>
-            移动
-          </button>
-          <button type="button" class="btn-sm btn-secondary" @click="copySelectedLinks">
-            <v-icon size="14">mdi-link</v-icon>
-            复制链接
-          </button>
-          <button type="button" class="btn-sm btn-danger" @click="confirmBatchDelete">
-            <v-icon size="14">mdi-delete</v-icon>
-            删除
-          </button>
-          <button type="button" class="btn-sm btn-ghost" @click="selectedFiles = []">
-            取消
-          </button>
-        </div>
-      </div>
-    </transition>
-
     <!-- 网格视图 -->
-    <div v-if="viewMode === 'grid'" class="file-grid">
-      <div v-if="loading" v-for="n in 8" :key="n" class="file-card-skeleton">
-        <div class="skeleton-image"></div>
-        <div class="skeleton-text"></div>
-        <div class="skeleton-text short"></div>
-      </div>
-
-      <!-- 目录 -->
-      <div
-        v-for="dir in visibleDirectories"
-        :key="dir"
-        class="file-card directory-card"
-        @click="navigateToDir(dir)"
-      >
-        <div class="file-preview directory-preview">
-          <div class="file-icon-large">
-            <v-icon size="42" color="warning">mdi-folder</v-icon>
-          </div>
-          <div class="file-overlay">
-            <button type="button" class="overlay-btn" @click.stop="renameFolder(dir)" title="重命名">
-              <v-icon size="15">mdi-pencil</v-icon>
-              <span class="overlay-btn-label">重命名</span>
-            </button>
-            <button type="button" class="overlay-btn overlay-btn-danger" @click.stop="confirmDeleteFolder(dir)" title="删除">
-              <v-icon size="15">mdi-delete</v-icon>
-              <span class="overlay-btn-label">删除</span>
-            </button>
+    <template v-if="viewMode === 'grid'">
+      <!-- 紧凑文件夹条（独立于图片网格） -->
+      <section v-if="!loading && visibleDirectories.length > 0" class="folder-section">
+        <div class="section-kicker">文件夹</div>
+        <div class="folder-strip">
+          <div
+            v-for="dir in visibleDirectories"
+            :key="dir"
+            class="folder-pill ui-card"
+            @click="navigateToDir(dir)"
+          >
+            <div class="folder-pill-icon">
+              <v-icon size="18">mdi-folder</v-icon>
+            </div>
+            <span class="folder-pill-name" :title="getDirName(dir)">{{ getDirName(dir) }}</span>
+            <div class="folder-pill-actions" @click.stop>
+              <button type="button" class="btn-icon btn-icon-sm btn-icon-ghost" title="重命名" @click="renameFolder(dir)">
+                <v-icon size="14">mdi-pencil</v-icon>
+              </button>
+              <button type="button" class="btn-icon btn-icon-sm btn-icon-ghost btn-icon-danger" title="删除" @click="confirmDeleteFolder(dir)">
+                <v-icon size="14">mdi-delete</v-icon>
+              </button>
+            </div>
           </div>
         </div>
-        <div class="file-info">
-          <div class="file-name">{{ getDirName(dir) }}</div>
-          <div class="file-meta">
-            <span class="file-channel">文件夹</span>
+      </section>
+
+      <!-- 图片网格 -->
+      <section v-if="loading || visibleFiles.length > 0" class="media-section">
+        <div v-if="!loading && visibleDirectories.length > 0" class="section-kicker">图片文件</div>
+        <div class="file-grid">
+          <div v-if="loading" v-for="n in 8" :key="n" class="file-card-skeleton ui-card">
+            <div class="skeleton-image"></div>
+            <div class="skeleton-body">
+              <div class="skeleton-text"></div>
+              <div class="skeleton-text short"></div>
+            </div>
+          </div>
+
+          <div
+            v-for="file in visibleFiles"
+            :key="file.name"
+            class="file-card ui-card"
+            :class="{ 'file-card--selected': isSelected(file) }"
+            @click="toggleSelect(file)"
+          >
+            <div class="file-preview">
+              <img
+                v-if="isImage(file)"
+                :src="getFileUrl(file)"
+                :alt="getFileName(file)"
+                class="file-image"
+                loading="lazy"
+              />
+              <div v-else class="file-icon-large">
+                <v-icon size="32" :color="getFileTypeColor(file)">
+                  {{ getFileTypeIcon(file) }}
+                </v-icon>
+              </div>
+
+              <!-- 顶部：选中框与渠道标签 -->
+              <div class="file-top-bar">
+                <span class="select-dot" :class="{ checked: isSelected(file) }">
+                  <v-icon v-if="isSelected(file)" size="12">mdi-check</v-icon>
+                </span>
+                <span v-if="file.metadata?.Channel" class="preview-channel-tag">
+                  {{ file.metadata.Channel }}
+                </span>
+              </div>
+
+              <!-- 底部悬浮毛玻璃操作条（不遮挡主体画面） -->
+              <div class="file-action-dock" @click.stop>
+                <button type="button" class="dock-btn" title="复制链接" @click="showLink(file)">
+                  <v-icon size="15">mdi-link</v-icon>
+                </button>
+                <button type="button" class="dock-btn" title="新窗口预览" @click="previewFile(file)">
+                  <v-icon size="15">mdi-eye</v-icon>
+                </button>
+                <button type="button" class="dock-btn" title="重命名" @click="renameFile(file)">
+                  <v-icon size="15">mdi-pencil</v-icon>
+                </button>
+                <button type="button" class="dock-btn" title="移动" @click="moveFile(file)">
+                  <v-icon size="15">mdi-folder-move</v-icon>
+                </button>
+                <button type="button" class="dock-btn dock-btn-danger" title="删除" @click="confirmDelete(file)">
+                  <v-icon size="15">mdi-delete</v-icon>
+                </button>
+              </div>
+            </div>
+
+            <div class="file-info">
+              <div class="file-name" :title="getFileName(file)">{{ getFileName(file) }}</div>
+              <div class="file-meta">
+                <span class="file-size">{{ formatFileSize(getFileSize(file)) }}</span>
+                <span class="file-dot">·</span>
+                <span class="file-channel">{{ file.metadata?.Channel || '-' }}</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      <!-- 文件 -->
-      <div
-        v-for="file in visibleFiles"
-        :key="file.name"
-        class="file-card"
-        :class="{ 'file-card--selected': isSelected(file) }"
-        @click="toggleSelect(file)"
-      >
-        <div class="file-preview">
-          <img
-            v-if="isImage(file)"
-            :src="getFileUrl(file)"
-            :alt="getFileName(file)"
-            class="file-image"
-            loading="lazy"
-          />
-          <div v-else class="file-icon-large">
-            <v-icon size="32" :color="getFileTypeColor(file)">
-              {{ getFileTypeIcon(file) }}
-            </v-icon>
-          </div>
-
-          <!-- 悬停操作 -->
-          <div class="file-overlay">
-            <button type="button" class="overlay-btn" @click.stop="showLink(file)" title="复制链接">
-              <v-icon size="15">mdi-link</v-icon>
-              <span class="overlay-btn-label">链接</span>
-            </button>
-            <button type="button" class="overlay-btn" @click.stop="previewFile(file)" title="预览">
-              <v-icon size="15">mdi-eye</v-icon>
-              <span class="overlay-btn-label">预览</span>
-            </button>
-            <button type="button" class="overlay-btn" @click.stop="renameFile(file)" title="重命名">
-              <v-icon size="15">mdi-pencil</v-icon>
-              <span class="overlay-btn-label">重命名</span>
-            </button>
-            <button type="button" class="overlay-btn" @click.stop="moveFile(file)" title="移动">
-              <v-icon size="15">mdi-folder-move</v-icon>
-              <span class="overlay-btn-label">移动</span>
-            </button>
-            <button type="button" class="overlay-btn overlay-btn-danger" @click.stop="confirmDelete(file)" title="删除">
-              <v-icon size="15">mdi-delete</v-icon>
-              <span class="overlay-btn-label">删除</span>
-            </button>
-          </div>
-
-          <!-- 选中状态 -->
-          <div v-if="isSelected(file)" class="file-check">
-            <v-icon size="14">mdi-check</v-icon>
-          </div>
-        </div>
-
-        <div class="file-info">
-          <div class="file-name" :title="getFileName(file)">{{ getFileName(file) }}</div>
-          <div class="file-meta">
-            <span class="file-size">{{ formatFileSize(getFileSize(file)) }}</span>
-            <span class="file-dot">·</span>
-            <span class="file-channel">{{ file.metadata?.Channel || '-' }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      </section>
+    </template>
 
     <!-- 列表视图 -->
     <div v-else class="file-list ui-card">
@@ -233,7 +230,7 @@
         <div class="list-col list-col-name">文件名</div>
         <div class="list-col list-col-size">大小</div>
         <div class="list-col list-col-channel">渠道</div>
-        <div class="list-col list-col-time">时间</div>
+        <div class="list-col list-col-time">上传时间</div>
         <div class="list-col list-col-actions">操作</div>
       </div>
 
@@ -315,26 +312,49 @@
     <!-- 空状态 -->
     <div v-if="visibleFiles.length === 0 && visibleDirectories.length === 0 && !loading" class="empty-state ui-card">
       <div class="empty-icon">
-        <v-icon size="32">{{ searchQuery ? 'mdi-magnify' : 'mdi-folder-open' }}</v-icon>
+        <v-icon size="28">{{ searchQuery ? 'mdi-magnify' : 'mdi-folder-open' }}</v-icon>
       </div>
-      <h3 class="empty-title">{{ searchQuery ? '未找到匹配文件' : '暂无文件' }}</h3>
-      <p class="empty-text">{{ searchQuery ? `没有找到包含 "${searchQuery}" 的文件` : '当前目录为空，上传图片后即可在这里管理' }}</p>
+      <h3 class="empty-title">{{ searchQuery ? '未找到匹配文件' : '当前目录暂无文件' }}</h3>
+      <p class="empty-text">{{ searchQuery ? `没有找到包含 "${searchQuery}" 的文件` : '上传第一张图片，即可在这里预览与管理外链' }}</p>
       <button v-if="searchQuery" type="button" class="btn-secondary btn-sm" @click="clearSearch">
-        <v-icon size="15">mdi-close</v-icon>
-        清空搜索
+        <v-icon size="14">mdi-close</v-icon>
+        <span>清空搜索</span>
       </button>
       <button v-else type="button" class="btn-primary btn-sm" @click="$router.push('/')">
-        <v-icon size="15">mdi-cloud-upload</v-icon>
-        去上传
+        <v-icon size="14">mdi-cloud-upload</v-icon>
+        <span>前往上传</span>
       </button>
     </div>
 
     <!-- 加载更多 -->
     <div v-if="hasMore && !loading" class="load-more">
       <button type="button" class="btn-secondary btn-sm" @click="loadMore">
-        加载更多
+        加载更多文件
       </button>
     </div>
+
+    <!-- 底部悬浮批量操作栏 -->
+    <transition name="dock-slide">
+      <div v-if="selectedFiles.length > 0" class="floating-batch-dock">
+        <span class="batch-count-pill">已选 {{ selectedFiles.length }} 项</span>
+        <div class="batch-dock-sep"></div>
+        <button type="button" class="btn-subtle btn-sm" @click="moveSelectedFiles">
+          <v-icon size="14">mdi-folder-move</v-icon>
+          <span>移动</span>
+        </button>
+        <button type="button" class="btn-subtle btn-sm" @click="copySelectedLinks">
+          <v-icon size="14">mdi-link</v-icon>
+          <span>复制链接</span>
+        </button>
+        <button type="button" class="btn-danger-soft btn-sm" @click="confirmBatchDelete">
+          <v-icon size="14">mdi-delete</v-icon>
+          <span>删除</span>
+        </button>
+        <button type="button" class="btn-icon btn-icon-sm btn-icon-ghost" title="取消选择" @click="selectedFiles = []">
+          <v-icon size="15">mdi-close</v-icon>
+        </button>
+      </div>
+    </transition>
 
     <!-- 链接弹窗 -->
     <div v-if="showLinkDialog" class="dialog-overlay" @click="showLinkDialog = false">
@@ -494,6 +514,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { formatTime, formatFileSize, getFileType, getFileIcon, getFileColor, copyToClipboard, debounce } from '@/utils/helpers'
 import api from '@/utils/api'
+import UiSelect from '@/components/UiSelect.vue'
 
 const FILES_PREFERENCES_KEY = 'picbase:files:preferences'
 const savedPreferences = loadPreferences()
@@ -577,6 +598,20 @@ const channelOptions = computed(() => {
   })
   return Array.from(channels).sort((a, b) => a.localeCompare(b, 'zh-CN'))
 })
+
+const channelFilterOptions = computed(() => [
+  { value: '', label: '全部渠道' },
+  ...channelOptions.value.map(ch => ({ value: ch, label: ch }))
+])
+
+const sortOptions = [
+  { value: 'time-desc', label: '最新优先' },
+  { value: 'time-asc', label: '最早优先' },
+  { value: 'name-asc', label: '名称 A-Z' },
+  { value: 'name-desc', label: '名称 Z-A' },
+  { value: 'size-desc', label: '体积从大到小' },
+  { value: 'size-asc', label: '体积从小到大' }
+]
 
 const allSelected = computed(() => {
   const visibleNames = new Set(visibleFiles.value.map(file => file.name))
@@ -1282,6 +1317,21 @@ function showToast(message, type = 'success') {
 </script>
 
 <style scoped>
+.page-container {
+  padding-bottom: 120px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.count-badge {
+  font-variant-numeric: tabular-nums;
+}
+
 .page-header-actions {
   display: flex;
   align-items: center;
@@ -1289,23 +1339,20 @@ function showToast(message, type = 'success') {
   flex-shrink: 0;
 }
 
-/* 工具栏 */
+/* 控制栏 */
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  margin-bottom: var(--space-lg);
+  padding: 10px 12px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 
 .toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex: 1;
-  min-width: 220px;
+  min-width: 200px;
 }
 
 .toolbar-right {
@@ -1318,7 +1365,7 @@ function showToast(message, type = 'success') {
 
 .search-box {
   position: relative;
-  max-width: 320px;
+  max-width: 340px;
   width: 100%;
 }
 
@@ -1332,26 +1379,57 @@ function showToast(message, type = 'success') {
 }
 
 .search-input {
-  height: 34px;
-  padding-left: 34px;
-}
-
-.toolbar-select {
-  height: 34px;
-  width: auto;
-  min-width: 116px;
-  max-width: 156px;
+  height: 32px;
+  padding-left: 33px;
+  padding-right: 30px;
   font-size: 13px;
 }
 
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.filter-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.toolbar-select {
+  width: 132px;
+}
+
 .toolbar-select-sm {
-  min-width: 104px;
-  max-width: 120px;
+  width: 108px;
 }
 
 .toolbar-select-md {
-  min-width: 128px;
-  max-width: 150px;
+  width: 136px;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
 }
 
 .view-toggle {
@@ -1359,18 +1437,18 @@ function showToast(message, type = 'success') {
   padding: 2px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 .toggle-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 28px;
+  width: 28px;
+  height: 26px;
   background: transparent;
   border: none;
-  border-radius: var(--radius-xs);
+  border-radius: 5px;
   color: var(--text-tertiary);
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
@@ -1381,19 +1459,25 @@ function showToast(message, type = 'success') {
 }
 
 .toggle-btn.active {
-  background: var(--bg-secondary);
+  background: var(--bg-active-pill);
   color: var(--accent);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-pill);
 }
 
-/* 面包屑导航 */
+.toolbar-refresh {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-xs);
+}
+
+/* 面包屑 */
 .breadcrumb {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px 10px;
-  margin-bottom: var(--space-md);
+  gap: 2px;
+  padding: 5px 8px;
+  margin-bottom: 16px;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1423,45 +1507,85 @@ function showToast(message, type = 'success') {
   color: var(--text-tertiary);
 }
 
-/* 批量操作 */
-.batch-bar {
+/* 分区标题 */
+.section-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  margin-bottom: 10px;
+}
+
+/* 紧凑文件夹条 */
+.folder-section {
+  margin-bottom: 22px;
+}
+
+.folder-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.folder-pill {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 14px;
-  background: var(--accent-light);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-lg);
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
-.batch-info {
-  font-size: 13px;
-  color: var(--accent);
+.folder-pill:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
-.batch-actions {
+.folder-pill-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  background: var(--warning-light);
+  color: var(--warning);
+  flex-shrink: 0;
 }
 
-/* 网格视图 */
+.folder-pill-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-pill-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.folder-pill:hover .folder-pill-actions {
+  opacity: 1;
+}
+
+/* 图片网格 */
 .file-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 14px;
 }
 
 .file-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   overflow: hidden;
   cursor: pointer;
-  box-shadow: var(--shadow-xs);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
@@ -1479,7 +1603,14 @@ function showToast(message, type = 'success') {
 .file-preview {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: var(--bg-tertiary);
+  background-color: var(--bg-tertiary);
+  background-image:
+    linear-gradient(45deg, var(--border) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--border) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--border) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--border) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
   overflow: hidden;
 }
 
@@ -1488,7 +1619,7 @@ function showToast(message, type = 'success') {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.3s ease;
+  transition: transform 0.32s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .file-card:hover .file-image {
@@ -1500,89 +1631,121 @@ function showToast(message, type = 'success') {
   align-items: center;
   justify-content: center;
   height: 100%;
+  background: var(--bg-tertiary);
 }
 
-.file-overlay {
+/* 卡片顶部选择圆点与渠道标签 */
+.file-top-bar {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  left: 8px;
+  right: 8px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  align-content: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.select-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px;
-  background: rgba(9, 9, 11, 0.66);
-  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.file-card:hover .select-dot,
+.select-dot.checked {
+  opacity: 1;
+}
+
+.select-dot.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 2px 6px rgba(15, 124, 255, 0.45);
+}
+
+.preview-channel-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(6px);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 500;
   opacity: 0;
   transition: opacity var(--transition-fast);
 }
 
-.file-card:hover .file-overlay {
+.file-card:hover .preview-channel-tag {
   opacity: 1;
 }
 
-.overlay-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 9px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background var(--transition-fast), transform var(--transition-fast);
-}
-
-.overlay-btn:hover {
-  background: var(--bg-primary);
-  transform: translateY(-1px);
-}
-
-.overlay-btn-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.overlay-btn-danger {
-  background: var(--error);
-  border-color: var(--error);
-  color: #FFFFFF;
-}
-
-.overlay-btn-danger:hover {
-  background: var(--error);
-  filter: brightness(0.92);
-}
-
-.file-check {
+/* 底部悬浮毛玻璃操作条 */
+.file-action-dock {
   position: absolute;
-  top: 8px;
   left: 8px;
-  width: 22px;
-  height: 22px;
+  right: 8px;
+  bottom: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(17, 24, 39, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.file-card:hover .file-action-dock {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.dock-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
   color: #FFFFFF;
-  border-radius: var(--radius-full);
-  box-shadow: 0 2px 6px rgba(15, 124, 255, 0.4);
+}
+
+.dock-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.85);
+  color: #FFFFFF;
 }
 
 .file-info {
-  padding: 10px 12px;
+  padding: 10px 12px 11px;
   border-top: 1px solid var(--border);
 }
 
 .file-name {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 550;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1607,19 +1770,6 @@ function showToast(message, type = 'success') {
   opacity: 0.5;
 }
 
-/* 目录卡片 */
-.directory-card {
-  border-style: dashed;
-}
-
-.directory-preview {
-  background: var(--warning-light);
-}
-
-.directory-card:hover {
-  border-color: var(--warning);
-}
-
 /* 列表视图 */
 .file-list {
   overflow: hidden;
@@ -1634,8 +1784,7 @@ function showToast(message, type = 'success') {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
 }
 
 .list-item {
@@ -1665,7 +1814,7 @@ function showToast(message, type = 'success') {
 }
 
 .list-col-check {
-  width: 36px;
+  width: 34px;
   flex-shrink: 0;
 }
 
@@ -1714,25 +1863,68 @@ function showToast(message, type = 'success') {
   cursor: pointer;
 }
 
+/* 底部悬浮批量操作栏 */
+.floating-batch-dock {
+  position: fixed;
+  left: calc(50% + var(--sidebar-width, 0px) / 2);
+  bottom: 60px;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 7px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+
+.batch-count-pill {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-strong);
+  margin: 0 4px;
+}
+
+.dock-slide-enter-active,
+.dock-slide-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dock-slide-enter-from,
+.dock-slide-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 14px);
+}
+
 /* 空状态 */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 56px 24px;
+  padding: 58px 24px;
   text-align: center;
 }
 
 .empty-icon {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--bg-tertiary);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 15px;
   margin-bottom: 16px;
   color: var(--text-tertiary);
 }
@@ -1750,7 +1942,6 @@ function showToast(message, type = 'success') {
   margin: 0 0 20px;
 }
 
-/* 加载更多 */
 .load-more {
   display: flex;
   justify-content: center;
@@ -1790,9 +1981,6 @@ function showToast(message, type = 'success') {
 
 /* 骨架屏 */
 .file-card-skeleton {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -1802,9 +1990,13 @@ function showToast(message, type = 'success') {
   animation: pulse 1.5s infinite;
 }
 
+.skeleton-body {
+  padding: 10px 12px 12px;
+}
+
 .skeleton-text {
-  height: 14px;
-  margin: 10px 12px 8px;
+  height: 13px;
+  margin-bottom: 7px;
   background: var(--bg-tertiary);
   border-radius: 4px;
   animation: pulse 1.5s infinite;
@@ -1812,8 +2004,7 @@ function showToast(message, type = 'success') {
 
 .skeleton-text.short {
   width: 55%;
-  margin-top: 0;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .list-loading {
@@ -1851,8 +2042,9 @@ function showToast(message, type = 'success') {
     max-width: none;
   }
 
-  .toolbar-right {
-    justify-content: flex-start;
+  .filter-cluster {
+    flex: 1;
+    width: 100%;
   }
 
   .toolbar-select,
@@ -1863,12 +2055,27 @@ function showToast(message, type = 'success') {
     min-width: 0;
   }
 
-  .file-grid {
-    grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  .toolbar-sep {
+    display: none;
   }
 
-  .overlay-btn-label {
-    display: none;
+  .folder-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .folder-pill-actions {
+    opacity: 1;
+  }
+
+  .file-grid {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  }
+
+  .floating-batch-dock {
+    width: calc(100% - 24px);
+    justify-content: space-between;
+    flex-wrap: wrap;
+    bottom: 14px;
   }
 
   .list-col-size,
