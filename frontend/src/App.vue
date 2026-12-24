@@ -33,9 +33,7 @@
         <!-- Logo 区域 -->
         <div class="sidebar-header" :class="{ 'is-rail': isDesktop && rail }">
           <router-link to="/" class="brand-link">
-            <div class="logo-icon">
-              <v-icon size="18">mdi-cloud-upload</v-icon>
-            </div>
+            <BrandMark :size="32" />
             <div v-if="!(isDesktop && rail)" class="logo-copy">
               <div class="logo-title-row">
                 <span class="logo-text">PicBase</span>
@@ -191,6 +189,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
+import BrandMark from '@/components/BrandMark.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -343,19 +342,6 @@ router.afterEach(() => {
   gap: 10px;
   text-decoration: none;
   min-width: 0;
-}
-
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #1A84FF, #00A6FF);
-  color: #FFFFFF;
-  border-radius: 9px;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(15, 124, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .logo-copy {

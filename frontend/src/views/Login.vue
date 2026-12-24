@@ -5,7 +5,7 @@
       <div class="login-card ui-card">
         <div class="login-header">
           <div class="login-logo">
-            <v-icon size="26" color="white">mdi-cloud-upload</v-icon>
+            <BrandMark :size="52" />
           </div>
           <h1 class="login-title">PicBase</h1>
           <p class="login-subtitle">登录管理员账号以管理图片与存储渠道</p>
@@ -69,6 +69,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/utils/api'
+import BrandMark from '@/components/BrandMark.vue'
 
 const router = useRouter()
 
@@ -152,15 +153,10 @@ async function handleLogin() {
 }
 
 .login-logo {
-  width: 48px;
-  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--air1-blue), var(--air1-cyan));
-  border-radius: 13px;
   margin: 0 auto 14px;
-  box-shadow: 0 6px 18px rgba(15, 124, 255, 0.3);
 }
 
 .login-title {
