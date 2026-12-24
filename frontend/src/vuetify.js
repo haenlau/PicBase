@@ -6,37 +6,43 @@ const lightTheme = {
   dark: false,
   colors: {
     primary: '#0F7CFF',
-    'primary-darken-1': '#075DCC',
+    'primary-darken-1': '#0066E5',
     secondary: '#00A6FF',
-    'secondary-darken-1': '#0077B8',
+    'secondary-darken-1': '#0284C7',
     tertiary: '#F38020',
-    error: '#B3261E',
-    'error-darken-1': '#601410',
+    success: '#10B981',
+    warning: '#F59E0B',
+    info: '#0EA5E9',
+    error: '#EF4444',
+    'error-darken-1': '#DC2626',
     surface: '#FFFFFF',
-    'surface-variant': '#EAF4FF',
-    'on-surface': '#18181B',
-    'on-surface-variant': '#52525B',
-    background: '#FAFAFA',
-    'on-background': '#18181B'
+    'surface-variant': '#F1F5F9',
+    'on-surface': '#0F172A',
+    'on-surface-variant': '#475569',
+    background: '#F8FAFC',
+    'on-background': '#0F172A'
   }
 }
 
 const darkTheme = {
   dark: true,
   colors: {
-    primary: '#5AA9FF',
-    'primary-darken-1': '#0D3D66',
-    secondary: '#37D4FF',
-    'secondary-darken-1': '#0E5266',
-    tertiary: '#FF9B45',
-    error: '#F2B8B5',
-    'error-darken-1': '#8C1D18',
-    surface: '#1C1B1F',
-    'surface-variant': '#49454F',
-    'on-surface': '#E6E1E5',
-    'on-surface-variant': '#CAC4D0',
-    background: '#1C1B1F',
-    'on-background': '#E6E1E5'
+    primary: '#3B93FF',
+    'primary-darken-1': '#2563EB',
+    secondary: '#38BDF8',
+    'secondary-darken-1': '#0284C7',
+    tertiary: '#FB923C',
+    success: '#34D399',
+    warning: '#FBBF24',
+    info: '#38BDF8',
+    error: '#F87171',
+    'error-darken-1': '#DC2626',
+    surface: '#111114',
+    'surface-variant': '#18181B',
+    'on-surface': '#F4F4F5',
+    'on-surface-variant': '#A1A1AA',
+    background: '#09090B',
+    'on-background': '#F4F4F5'
   }
 }
 
@@ -54,7 +60,7 @@ const vuetify = createVuetify({
       variant: 'flat'
     },
     VCard: {
-      rounded: 'xl',
+      rounded: 'lg',
       elevation: 0
     },
     VTextField: {
@@ -71,7 +77,7 @@ const vuetify = createVuetify({
       rounded: 'lg'
     },
     VDialog: {
-      maxWidth: 600
+      maxWidth: 560
     },
     VAppBar: {
       flat: true

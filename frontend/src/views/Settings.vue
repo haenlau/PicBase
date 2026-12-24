@@ -1,16 +1,20 @@
 <template>
   <div class="page-container">
     <div class="page-header">
-      <h1 class="page-title">安全设置</h1>
-      <p class="page-subtitle">配置管理员账号、API Token 和安全选项</p>
+      <div class="page-header-copy">
+        <h1 class="page-title">安全设置</h1>
+        <p class="page-subtitle">配置管理员账号、API Token 与安全策略</p>
+      </div>
     </div>
 
     <div class="settings-layout">
       <div class="settings-side">
         <!-- 管理员设置 -->
-        <div class="settings-card admin-card">
+        <div class="settings-card ui-card admin-card">
           <div class="card-header">
-            <v-icon size="20" class="card-icon">mdi-shield-account</v-icon>
+            <div class="card-header-icon">
+              <v-icon size="18">mdi-shield-account</v-icon>
+            </div>
             <h3 class="card-title">管理员设置</h3>
           </div>
           <div class="card-body">
@@ -37,7 +41,7 @@
                   class="password-toggle"
                   @click="showPassword = !showPassword"
                 >
-                  <v-icon size="18">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+                  <v-icon size="17">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
                 </button>
               </div>
               <div v-if="securitySettings.password" class="password-strength">
@@ -53,18 +57,20 @@
                 </span>
               </div>
             </div>
-            <button class="btn-primary" @click="saveSecurity" :disabled="saving">
-              <v-icon v-if="saving" size="16" class="spinning">mdi-loading</v-icon>
-              <v-icon v-else size="16">mdi-content-save</v-icon>
-              {{ saving ? '保存中...' : '保存' }}
+            <button type="button" class="btn-primary" @click="saveSecurity" :disabled="saving">
+              <v-icon v-if="saving" size="15" class="spinning">mdi-loading</v-icon>
+              <v-icon v-else size="15">mdi-content-save</v-icon>
+              {{ saving ? '保存中...' : '保存修改' }}
             </button>
           </div>
         </div>
 
         <!-- 安全说明 -->
-        <div class="settings-card info-card">
+        <div class="settings-card ui-card info-card">
           <div class="card-header">
-            <v-icon size="20" class="card-icon">mdi-information</v-icon>
+            <div class="card-header-icon">
+              <v-icon size="18">mdi-information</v-icon>
+            </div>
             <h3 class="card-title">安全说明</h3>
           </div>
           <div class="card-body">
@@ -75,7 +81,7 @@
                 </div>
                 <div class="info-content">
                   <p class="info-title">管理员账号</p>
-                  <p class="info-desc">用于登录管理后台，管理文件和配置</p>
+                  <p class="info-desc">用于登录管理后台，管理文件与系统配置</p>
                 </div>
               </div>
               <div class="info-item">
@@ -84,7 +90,7 @@
                 </div>
                 <div class="info-content">
                   <p class="info-title">密码安全</p>
-                  <p class="info-desc">建议设置强密码，定期更换</p>
+                  <p class="info-desc">建议设置高强度密码并定期更换</p>
                 </div>
               </div>
               <div class="info-item">
@@ -98,20 +104,20 @@
               </div>
               <div class="info-item">
                 <div class="info-icon info-icon-success">
-                  <v-icon size="16">mdi-account-key</v-icon>
+                  <v-icon size="16">mdi-key-variant</v-icon>
                 </div>
                 <div class="info-content">
                   <p class="info-title">API Token</p>
-                  <p class="info-desc">外部脚本可用 <code>Authorization: Bearer</code> 头调用上传接口</p>
+                  <p class="info-desc">外部脚本可用 <code class="inline-code">Authorization: Bearer</code> 调用上传接口</p>
                 </div>
               </div>
             </div>
 
             <div class="warning-box">
-              <v-icon size="16" color="warning">mdi-alert</v-icon>
+              <v-icon size="16" color="warning" class="warning-box-icon">mdi-alert</v-icon>
               <div>
                 <p><strong>忘记密码？</strong></p>
-                <p>在 Cloudflare Dashboard 中进入你的 Pages 项目，找到绑定的 KV 或 D1 数据库，删除键名为 <code>manage@sysConfig@security</code> 的记录即可重置。</p>
+                <p>在 Cloudflare Dashboard 中进入 Pages 项目，找到绑定的 KV 或 D1 数据库，删除键名为 <code class="inline-code">manage@sysConfig@security</code> 的记录即可重置。</p>
               </div>
             </div>
           </div>
@@ -120,9 +126,11 @@
 
       <div class="settings-main">
         <!-- API Token -->
-        <div class="settings-card token-card">
+        <div class="settings-card ui-card token-card">
           <div class="card-header">
-            <v-icon size="20" class="card-icon">mdi-key-variant</v-icon>
+            <div class="card-header-icon">
+              <v-icon size="18">mdi-key-variant</v-icon>
+            </div>
             <h3 class="card-title">API Token 管理</h3>
           </div>
           <div class="card-body">
@@ -148,12 +156,13 @@
               </div>
 
               <div class="form-group token-permissions-group">
-                <label class="form-label">权限</label>
+                <label class="form-label">权限范围</label>
                 <div class="permission-grid">
                   <label
                     v-for="permission in permissionOptions"
                     :key="permission.key"
                     class="permission-item"
+                    :class="{ 'is-checked': selectedPermissions.includes(permission.key) }"
                   >
                     <input
                       v-model="selectedPermissions"
@@ -169,93 +178,118 @@
               </div>
 
               <button class="btn-primary" type="button" @click="createToken" :disabled="creatingToken">
-                <v-icon v-if="creatingToken" size="16" class="spinning">mdi-loading</v-icon>
-                <v-icon v-else size="16">mdi-plus</v-icon>
+                <v-icon v-if="creatingToken" size="15" class="spinning">mdi-loading</v-icon>
+                <v-icon v-else size="15">mdi-plus</v-icon>
                 {{ creatingToken ? '创建中...' : '创建 Token' }}
               </button>
             </div>
 
-          <div v-if="createdToken" class="token-result-box">
-            <div class="token-result-head">
-              <div>
-                <p class="token-result-title">Token 已创建</p>
-                <p class="token-result-desc">只会显示一次，请立即复制保存。</p>
-              </div>
-              <button class="btn-ghost btn-sm" type="button" @click="createdToken = null">
-                关闭
-              </button>
-            </div>
-
-            <div class="token-secret-row">
-              <input class="secret-input" :value="createdToken.token" readonly />
-              <button class="btn-secondary btn-sm" type="button" @click="copyCreatedToken">
-                复制
-              </button>
-            </div>
-
-            <div class="token-result-meta">
-              <span>名称：{{ createdToken.name }}</span>
-              <span>权限：{{ formatPermissions(createdToken.permissions) }}</span>
-            </div>
-          </div>
-
-          <div class="token-section-header">
-            <h4 class="section-title">已有 Token</h4>
-            <button class="btn-ghost btn-sm" type="button" @click="fetchTokens" :disabled="tokenLoading">
-              <v-icon size="16" :class="{ spinning: tokenLoading }">mdi-refresh</v-icon>
-              刷新
-            </button>
-          </div>
-
-          <div v-if="tokenLoading" class="token-empty">
-            <v-icon size="18" class="spinning">mdi-loading</v-icon>
-            <span>正在加载 Token...</span>
-          </div>
-          <div v-else-if="!apiTokens.length" class="token-empty">
-            <v-icon size="18">mdi-key-variant</v-icon>
-            <span>还没有创建 API Token</span>
-          </div>
-          <div v-else class="token-list">
-            <div v-for="token in apiTokens" :key="token.id" class="token-item">
-              <div class="token-main">
-                <div class="token-topline">
-                  <span class="token-name">{{ token.name }}</span>
-                  <span class="token-owner">{{ token.owner || 'admin' }}</span>
+            <div v-if="createdToken" class="token-result-box">
+              <div class="token-result-head">
+                <div>
+                  <p class="token-result-title">Token 已创建</p>
+                  <p class="token-result-desc">明文只会显示一次，请立即复制保存。</p>
                 </div>
-                <div class="token-meta">
-                  <span>创建：{{ formatDate(token.createdAt) }}</span>
-                  <span>过期：{{ formatExpiresAt(token.expiresAt) }}</span>
-                  <span v-if="token.autoDelete">自动删除</span>
-                </div>
-                <div class="token-permissions">
-                  <span v-for="perm in token.permissions" :key="perm" class="token-chip">
-                    {{ permissionLabel(perm) }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="token-side">
-                <code class="token-preview">{{ token.token }}</code>
-                <button
-                  class="btn-icon btn-icon-danger"
-                  type="button"
-                  @click="deleteToken(token)"
-                  :disabled="tokenDeleting"
-                >
-                  <v-icon size="14">mdi-delete</v-icon>
+                <button class="btn-ghost btn-sm" type="button" @click="createdToken = null">
+                  关闭
                 </button>
               </div>
-            </div>
-          </div>
 
-          <div class="warning-box token-note">
-            <v-icon size="16" color="warning">mdi-alert</v-icon>
-            <div>
-              <p><strong>提示</strong></p>
-              <p>Token 只会在创建后完整显示一次，列表里只保留掩码。</p>
+              <div class="token-secret-row">
+                <input class="form-input secret-input" :value="createdToken.token" readonly />
+                <button class="btn-secondary btn-sm secret-copy-btn" type="button" @click="copyCreatedToken">
+                  复制
+                </button>
+              </div>
+
+              <div class="token-result-meta">
+                <span>名称：{{ createdToken.name }}</span>
+                <span>权限：{{ formatPermissions(createdToken.permissions) }}</span>
+              </div>
+            </div>
+
+            <div class="token-section-header">
+              <div class="token-section-title">
+                <h4 class="section-title">已有 Token</h4>
+                <span class="ui-badge ui-badge--neutral">{{ apiTokens.length }}</span>
+              </div>
+              <button class="btn-ghost btn-sm" type="button" @click="fetchTokens" :disabled="tokenLoading">
+                <v-icon size="15" :class="{ spinning: tokenLoading }">mdi-refresh</v-icon>
+                刷新
+              </button>
+            </div>
+
+            <div v-if="tokenLoading" class="token-empty">
+              <v-icon size="17" class="spinning">mdi-loading</v-icon>
+              <span>正在加载 Token...</span>
+            </div>
+            <div v-else-if="!apiTokens.length" class="token-empty">
+              <v-icon size="17">mdi-key-variant</v-icon>
+              <span>还没有创建 API Token</span>
+            </div>
+            <div v-else class="token-list">
+              <div v-for="token in apiTokens" :key="token.id" class="token-item">
+                <div class="token-main">
+                  <div class="token-topline">
+                    <span class="token-name">{{ token.name }}</span>
+                    <span class="ui-badge ui-badge--neutral">{{ token.owner || 'admin' }}</span>
+                  </div>
+                  <div class="token-meta">
+                    <span>创建：{{ formatDate(token.createdAt) }}</span>
+                    <span>过期：{{ formatExpiresAt(token.expiresAt) }}</span>
+                    <span v-if="token.autoDelete">自动删除</span>
+                  </div>
+                  <div class="token-permissions">
+                    <span v-for="perm in token.permissions" :key="perm" class="ui-badge ui-badge--accent">
+                      {{ permissionLabel(perm) }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="token-side">
+                  <code class="token-preview">{{ token.token }}</code>
+                  <button
+                    class="btn-icon btn-icon-sm btn-icon-ghost btn-icon-danger"
+                    type="button"
+                    title="删除 Token"
+                    @click="requestDeleteToken(token)"
+                    :disabled="tokenDeleting"
+                  >
+                    <v-icon size="14">mdi-delete</v-icon>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="warning-box token-note">
+              <v-icon size="16" color="warning" class="warning-box-icon">mdi-alert</v-icon>
+              <div>
+                <p><strong>安全提示</strong></p>
+                <p>Token 只会在创建后完整显示一次，列表中仅展示掩码。</p>
+              </div>
             </div>
           </div>
-          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除 Token 确认弹窗 -->
+    <div v-if="pendingDeleteToken" class="dialog-overlay" @click="pendingDeleteToken = null">
+      <div class="dialog dialog-sm" @click.stop>
+        <div class="dialog-header">
+          <h3 class="dialog-title">删除 API Token</h3>
+          <button type="button" class="btn-icon btn-icon-sm btn-icon-ghost" @click="pendingDeleteToken = null">
+            <v-icon size="18">mdi-close</v-icon>
+          </button>
+        </div>
+        <div class="dialog-content">
+          <p class="confirm-text">确定删除 Token "{{ pendingDeleteToken.name }}" 吗？删除后使用该 Token 的客户端将无法继续认证。</p>
+        </div>
+        <div class="dialog-footer">
+          <button type="button" class="btn-ghost btn-sm" @click="pendingDeleteToken = null">取消</button>
+          <button type="button" class="btn-danger btn-sm" :disabled="tokenDeleting" @click="confirmDeleteToken">
+            {{ tokenDeleting ? '删除中...' : '确定删除' }}
+          </button>
         </div>
       </div>
     </div>
@@ -282,6 +316,7 @@ const securitySettings = ref({
 const tokenLoading = ref(false)
 const creatingToken = ref(false)
 const tokenDeleting = ref(false)
+const pendingDeleteToken = ref(null)
 const apiTokens = ref([])
 const createdToken = ref(null)
 const selectedPermissions = ref(['upload'])
@@ -406,8 +441,13 @@ async function createToken() {
   }
 }
 
-async function deleteToken(token) {
-  if (!window.confirm(`确定删除 Token "${token.name}" 吗？`)) return
+function requestDeleteToken(token) {
+  pendingDeleteToken.value = token
+}
+
+async function confirmDeleteToken() {
+  const token = pendingDeleteToken.value
+  if (!token) return
 
   tokenDeleting.value = true
   try {
@@ -415,6 +455,7 @@ async function deleteToken(token) {
     if (createdToken.value?.id === token.id) {
       createdToken.value = null
     }
+    pendingDeleteToken.value = null
     await fetchTokens()
     showToast('Token 已删除', 'success')
   } catch (err) {
@@ -495,38 +536,17 @@ function showToast(message, type = 'success') {
 </script>
 
 <style scoped>
-.page-container {
-  padding: var(--space-2xl);
-}
-
-.page-header {
-  margin-bottom: var(--space-xl);
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: var(--space-xs);
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-/* 设置布局 */
 .settings-layout {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-  gap: var(--space-lg);
+  grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
+  gap: 18px;
   align-items: start;
 }
 
 .settings-side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: 18px;
   min-width: 0;
 }
 
@@ -536,66 +556,38 @@ function showToast(message, type = 'success') {
 }
 
 .settings-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .card-header {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-lg);
+  gap: 10px;
+  padding: 15px 18px;
   border-bottom: 1px solid var(--border);
 }
 
-.card-icon {
+.card-header-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
   color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .card-title {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--text-primary);
+  margin: 0;
 }
 
 .card-body {
-  padding: var(--space-lg);
-}
-
-/* 表单 */
-.form-group {
-  margin-bottom: var(--space-lg);
-}
-
-.form-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  margin-bottom: var(--space-sm);
-}
-
-.form-input {
-  width: 100%;
-  padding: 10px 12px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 14px;
-  outline: none;
-  transition: all var(--transition-fast);
-}
-
-.form-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-light);
-}
-
-.form-input::placeholder {
-  color: var(--text-tertiary);
+  padding: 18px;
 }
 
 .password-input {
@@ -603,82 +595,87 @@ function showToast(message, type = 'success') {
 }
 
 .password-input .form-input {
-  padding-right: 40px;
+  padding-right: 38px;
 }
 
 .password-toggle {
   position: absolute;
-  right: 8px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
-  background: none;
+  width: 28px;
+  height: 28px;
+  background: transparent;
   border: none;
+  border-radius: var(--radius-xs);
   color: var(--text-tertiary);
   cursor: pointer;
-  padding: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
 .password-toggle:hover {
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 /* 密码强度 */
 .password-strength {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-top: var(--space-sm);
+  gap: 10px;
+  margin-top: 8px;
 }
 
 .strength-bar {
   flex: 1;
   height: 4px;
   background: var(--bg-tertiary);
-  border-radius: 2px;
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .strength-fill {
   height: 100%;
-  border-radius: 2px;
-  transition: all var(--transition-normal);
+  border-radius: 999px;
+  transition: width var(--transition-normal), background var(--transition-normal);
 }
 
-.strength-weak { background: var(--error); }
-.strength-medium { background: var(--warning); }
-.strength-good { background: var(--info); }
-.strength-strong { background: var(--success); }
+.strength-fill.strength-weak { background: var(--error); }
+.strength-fill.strength-medium { background: var(--warning); }
+.strength-fill.strength-good { background: var(--info); }
+.strength-fill.strength-strong { background: var(--success); }
 
 .strength-text {
-  font-size: 12px;
-  font-weight: 500;
-  min-width: 40px;
+  font-size: 11.5px;
+  font-weight: 600;
+  min-width: 28px;
+  text-align: right;
 }
 
-.strength-weak { color: var(--error); }
-.strength-medium { color: var(--warning); }
-.strength-good { color: var(--info); }
-.strength-strong { color: var(--success); }
+.strength-text.strength-weak { color: var(--error); }
+.strength-text.strength-medium { color: var(--warning); }
+.strength-text.strength-good { color: var(--info); }
+.strength-text.strength-strong { color: var(--success); }
 
 /* 信息列表 */
 .info-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
-  margin-bottom: var(--space-xl);
+  gap: 14px;
+  margin-bottom: 18px;
 }
 
 .info-item {
   display: flex;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
 .info-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -686,7 +683,8 @@ function showToast(message, type = 'success') {
   flex-shrink: 0;
 }
 
-.info-icon-primary {
+.info-icon-primary,
+.info-icon-info {
   background: var(--accent-light);
   color: var(--accent);
 }
@@ -696,11 +694,6 @@ function showToast(message, type = 'success') {
   color: var(--warning);
 }
 
-.info-icon-info {
-  background: var(--accent-light);
-  color: var(--accent);
-}
-
 .info-icon-success {
   background: var(--success-light);
   color: var(--success);
@@ -708,30 +701,49 @@ function showToast(message, type = 'success') {
 
 .info-content {
   flex: 1;
+  min-width: 0;
 }
 
 .info-title {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-primary);
-  margin-bottom: 2px;
+  margin: 0 0 2px;
 }
 
 .info-desc {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.inline-code {
+  padding: 1px 5px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: var(--text-primary);
 }
 
 /* 警告框 */
 .warning-box {
   display: flex;
-  gap: var(--space-md);
-  padding: var(--space-md);
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
   background: var(--warning-light);
+  border: 1px solid var(--warning-border);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.warning-box-icon {
+  margin-top: 2px;
+  flex-shrink: 0;
 }
 
 .warning-box p {
@@ -739,23 +751,19 @@ function showToast(message, type = 'success') {
 }
 
 .warning-box p + p {
-  margin-top: var(--space-xs);
+  margin-top: 3px;
 }
 
-.warning-box code {
-  background: var(--bg-tertiary);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-family: monospace;
+.warning-box strong {
+  color: var(--text-primary);
 }
 
 /* API Token */
 .token-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
+  gap: 14px;
+  margin-bottom: 18px;
 }
 
 .token-form .form-group {
@@ -773,27 +781,34 @@ function showToast(message, type = 'success') {
 .permission-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 .permission-item {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  background: var(--bg-tertiary);
+  gap: 9px;
+  padding: 10px 12px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
 .permission-item:hover {
-  border-color: var(--accent);
+  border-color: var(--border-hover);
+}
+
+.permission-item.is-checked {
+  background: var(--accent-light);
+  border-color: var(--accent-border);
 }
 
 .permission-item input {
   margin-top: 2px;
+  width: 15px;
+  height: 15px;
   accent-color: var(--accent);
   flex-shrink: 0;
 }
@@ -817,23 +832,24 @@ function showToast(message, type = 'success') {
 }
 
 .token-result-box {
-  padding: var(--space-md);
-  margin-bottom: var(--space-lg);
+  padding: 14px 16px;
+  margin-bottom: 18px;
   background: var(--accent-light);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
 }
 
 .token-result-head {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-md);
-  margin-bottom: var(--space-md);
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .token-result-title {
   margin: 0 0 2px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -846,26 +862,28 @@ function showToast(message, type = 'success') {
 
 .token-secret-row {
   display: flex;
-  gap: var(--space-sm);
+  align-items: center;
+  gap: 8px;
+}
+
+.secret-copy-btn {
+  height: 34px;
 }
 
 .secret-input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
+  height: 34px;
   background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .token-result-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-md);
-  margin-top: var(--space-sm);
+  gap: 14px;
+  margin-top: 10px;
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -874,43 +892,58 @@ function showToast(message, type = 'success') {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  margin: var(--space-lg) 0 var(--space-md);
+  gap: 12px;
+  margin: 20px 0 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.token-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .section-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
+  margin: 0;
 }
 
 .token-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  background: var(--bg-tertiary);
+  gap: 8px;
+  padding: 24px 16px;
+  background: var(--bg-primary);
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 13px;
 }
 
 .token-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 .token-item {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: var(--bg-tertiary);
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  transition: border-color var(--transition-fast);
+}
+
+.token-item:hover {
+  border-color: var(--border-hover);
 }
 
 .token-main {
@@ -922,219 +955,56 @@ function showToast(message, type = 'success') {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-bottom: 4px;
+  gap: 8px;
+  margin-bottom: 5px;
 }
 
 .token-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.token-owner {
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: 11px;
 }
 
 .token-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
-  color: var(--text-secondary);
+  gap: 10px;
+  color: var(--text-tertiary);
   font-size: 12px;
-  margin-bottom: var(--space-sm);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .token-permissions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.token-chip {
-  padding: 2px 8px;
-  background: var(--accent-light);
-  color: var(--accent);
-  border-radius: var(--radius-full);
-  font-size: 11px;
-  font-weight: 500;
+  gap: 5px;
 }
 
 .token-side {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .token-preview {
-  max-width: 150px;
+  max-width: 152px;
+  padding: 3px 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .token-note {
-  margin-top: var(--space-lg);
+  margin-top: 16px;
 }
 
-/* 按钮 */
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 10px 20px;
-  background: var(--accent);
-  color: white;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  padding: 8px 16px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-secondary:hover {
-  background: var(--bg-hover);
-}
-
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  padding: 8px 16px;
-  background: transparent;
-  color: var(--text-secondary);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-ghost:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 13px;
-}
-
-.btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-icon:hover {
-  background: var(--bg-hover);
-}
-
-.btn-icon:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-icon-danger {
-  color: var(--error);
-}
-
-.btn-icon-danger:hover {
-  background: var(--error-light);
-}
-
-/* Toast */
-.toast {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 12px 16px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  font-size: 14px;
-  z-index: 1001;
-  animation: fadeInUp 0.2s ease;
-}
-
-.toast-success {
-  border-left: 3px solid var(--success);
-  color: var(--success);
-}
-
-.toast-error {
-  border-left: 3px solid var(--error);
-  color: var(--error);
-}
-
-/* 动画 */
-.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* 响应式 */
 @media (max-width: 1100px) {
   .settings-layout {
     grid-template-columns: 1fr;
@@ -1159,10 +1029,6 @@ function showToast(message, type = 'success') {
 }
 
 @media (max-width: 768px) {
-  .page-container {
-    padding: var(--space-lg);
-  }
-
   .token-form,
   .permission-grid {
     grid-template-columns: 1fr;
